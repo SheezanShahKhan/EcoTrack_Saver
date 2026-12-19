@@ -1,0 +1,22 @@
+import User from '../models/User.js';
+import { asyncHandler, httpError, signToken } from '../utils/helpers.js';
+
+export const register = asyncHandler(async (req, res) => {
+  const { name, email, password, phone, address } = req.body;
+  if (await User.findOne({ email: email.toLowerCase() })) throw httpError(409, 'An account with this email already exists');
+  const user = await User.create({ name, email, password, phone, address, role: 'citizen' }); // public signup is always citizen
+  res.status(201).json({ token: signToken(user.id), user });
+});
+export const login = asyncHandler(async (req, res) => {
+  const user = await User.findOne({ email: req.body.email.toLowerCase() }).select('+password');
+  if (!user || !(await user.matchPassword(req.body.password))) throw httpError(401, 'Incorrect email or password');
+  if (!user.isActive) throw httpError(403, 'This account has been deactivated');
+  res.json({ token: signToken(user.id), user });
+});
+export const me = (req, res) => res.json({ user: req.user });
+export const updateProfile = asyncHandler(async (req, res) => {
+  for (const k of ['name', 'phone', 'address']) if (req.body[k] !== undefined) req.user[k] = req.body[k];
+  if (req.body.password) { if (req.body.password.length < 8) throw httpError(422, 'Password must be at least 8 characters'); req.user.password = req.body.password; }
+  await req.user.save();
+  res.json({ user: req.user });
+});

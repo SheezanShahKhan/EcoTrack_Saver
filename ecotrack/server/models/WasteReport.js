@@ -1,0 +1,47 @@
+import mongoose from 'mongoose';
+import crypto from 'crypto';
+
+export const CATEGORIES = ['Plastic', 'Paper', 'Metal', 'Glass', 'Organic', 'E-waste', 'Mixed Waste'];
+export const STATUSES = ['Pending', 'Under Review', 'Approved', 'Assigned', 'In Progress', 'Completed', 'Rejected'];
+export const PRIORITIES = ['Low', 'Medium', 'High'];
+
+const photoSchema = new mongoose.Schema({ url: String, publicId: String, provider: { type: String, enum: ['cloudinary', 'local'] } }, { _id: false });
+const captureSchema = new mongoose.Schema({
+  source: { type: String, enum: ['live-camera', 'gallery-upload'], required: true },
+  capturedAt: Date,                       // device time of capture (live camera only, never invented)
+  lat: Number, lng: Number, accuracy: Number,
+  address: String, area: String,
+  locationPermission: { type: String, enum: ['granted', 'denied', 'unavailable'], default: 'unavailable' },
+  verified: { type: Boolean, default: false }, // live camera AND gps present
+}, { _id: false });
+
+const schema = new mongoose.Schema({
+  complaintId: { type: String, unique: true, index: true },
+  citizen: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, index: true },
+  category: { type: String, enum: CATEGORIES, required: true, index: true },
+  description: { type: String, trim: true, required: [true, 'Description is required'], maxlength: 1000 },
+  photo: { type: photoSchema, required: true },
+  capture: { type: captureSchema, required: true },
+  geo: { type: { type: String, enum: ['Point'] }, coordinates: { type: [Number], default: undefined } },
+  ai: {
+    category: String, confidence: Number,
+    mode: { type: String, enum: ['live', 'demo'] },
+    userConfirmed: Boolean,               // false => citizen corrected the prediction
+  },
+  priority: { type: String, enum: PRIORITIES, default: 'Medium', index: true },
+  status: { type: String, enum: STATUSES, default: 'Pending', index: true },
+  taskStatus: { type: String, enum: ['Assigned', 'Accepted', 'In Progress', 'Completed'] },
+  assignedCollector: { type: mongoose.Schema.Types.ObjectId, ref: 'User', index: true },
+  rejectionReason: String,
+  completion: {
+    photo: photoSchema, capture: captureSchema, notes: String, completedAt: Date,
+  },
+  statusHistory: [{ status: String, note: String, by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, at: { type: Date, default: Date.now }, _id: false }],
+}, { timestamps: true }); // createdAt = server submission time
+
+schema.index({ geo: '2dsphere' });
+schema.index({ createdAt: -1 });
+schema.pre('validate', function () {
+  if (!this.complaintId) this.complaintId = `ECO-${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
+});
+export default mongoose.model('WasteReport', schema);

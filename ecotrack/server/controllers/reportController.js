@@ -1,0 +1,59 @@
+import WasteReport, { CATEGORIES } from '../models/WasteReport.js';
+import { asyncHandler, httpError } from '../utils/helpers.js';
+import { storeImage } from '../services/storage.js';
+import { classifyImage, aiStatus } from '../services/aiClassifier.js';
+import { reverseGeocode } from '../services/geocode.js';
+import { notifyAdmins } from '../utils/notify.js';
+import { parseCapture, geoFrom } from '../utils/capture.js';
+
+const populate = [{ path: 'citizen', select: 'name email phone' }, { path: 'assignedCollector', select: 'name phone email' }];
+
+export const createReport = asyncHandler(async (req, res) => {
+  if (!req.file) throw httpError(400, 'A photo is required');
+  const b = req.body;
+  if (!CATEGORIES.includes(b.category)) throw httpError(422, 'Choose a valid waste category');
+  if (!b.description?.trim()) throw httpError(422, 'Description is required');
+  const capture = parseCapture(b);
+  if (capture.lat !== null && !capture.address) { // server-side fallback geocode, may stay empty
+    const g = await reverseGeocode(capture.lat, capture.lng);
+    capture.address = g.address || ''; capture.area = capture.area || g.area || '';
+  }
+  const photo = await storeImage(req.file, 'reports');
+  const aiMode = ['live', 'demo'].includes(b.aiMode) ? b.aiMode : undefined;
+  const report = await WasteReport.create({
+    citizen: req.user.id, category: b.category, description: b.description, photo, capture, geo: geoFrom(capture),
+    ai: aiMode ? { category: b.aiCategory, confidence: b.aiConfidence ? Number(b.aiConfidence) : undefined, mode: aiMode, userConfirmed: b.aiCategory === b.category } : undefined,
+    statusHistory: [{ status: 'Pending', note: 'Complaint submitted', by: req.user.id }],
+  });
+  await notifyAdmins({ type: 'complaint_submitted', title: 'New complaint', message: `${report.complaintId} (${report.category}) needs review`, link: '/admin/complaints' });
+  const { notifyUser } = await import('../utils/notify.js');
+  await notifyUser(req.user.id, { type: 'complaint_submitted', title: 'Complaint submitted', message: `${report.complaintId} is waiting for review`, link: `/citizen/complaints/${report.id}` });
+  res.status(201).json({ report });
+});
+
+export const myReports = asyncHandler(async (req, res) => {
+  const reports = await WasteReport.find({ citizen: req.user.id }).sort('-createdAt').populate(populate);
+  res.json({ reports });
+});
+
+export const getReport = asyncHandler(async (req, res) => {
+  const r = await WasteReport.findById(req.params.id).populate(populate).populate('statusHistory.by', 'name role');
+  if (!r) throw httpError(404, 'Complaint not found');
+  const { role, id } = req.user;
+  const ok = role === 'admin' || (role === 'citizen' && r.citizen._id.toString() === id) || (role === 'collector' && r.assignedCollector?._id.toString() === id);
+  if (!ok) throw httpError(403, 'You do not have access to this complaint');
+  res.json({ report: r });
+});
+
+export const classify = asyncHandler(async (req, res) => {
+  if (!req.file) throw httpError(400, 'Image is required');
+  res.json(await classifyImage(req.file, { allowDemo: req.body.demo === 'true' }));
+});
+
+export const geoReverse = asyncHandler(async (req, res) => {
+  const lat = Number(req.query.lat), lng = Number(req.query.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw httpError(400, 'lat and lng are required');
+  res.json(await reverseGeocode(lat, lng));
+});
+
+export const aiInfo = (req, res) => res.json(aiStatus());
