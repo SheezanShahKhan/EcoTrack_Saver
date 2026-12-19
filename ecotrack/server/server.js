@@ -1,0 +1,14 @@
+import 'dotenv/config';
+import http from 'http';
+import app from './app.js';
+import { connectDB } from './config/db.js';
+import { initSocket } from './services/socket.js';
+import { startBinSimulator } from './services/binSimulator.js';
+
+if (!process.env.JWT_SECRET) { console.error('JWT_SECRET is missing. Copy .env.example to .env'); process.exit(1); }
+await connectDB();
+const server = http.createServer(app);
+initSocket(server);
+startBinSimulator();
+const PORT = process.env.PORT || 5000;
+server.listen(PORT, () => console.log(`EcoTrack API listening on :${PORT}`));
