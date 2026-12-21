@@ -5,14 +5,18 @@ export const CATEGORIES = ['Plastic', 'Paper', 'Metal', 'Glass', 'Organic', 'E-w
 export const STATUSES = ['Pending', 'Under Review', 'Approved', 'Assigned', 'In Progress', 'Completed', 'Rejected'];
 export const PRIORITIES = ['Low', 'Medium', 'High'];
 
-const photoSchema = new mongoose.Schema({ url: String, publicId: String, provider: { type: String, enum: ['cloudinary', 'local'] } }, { _id: false });
-const captureSchema = new mongoose.Schema({
+export const photoSchema = new mongoose.Schema({
+  url: String, publicId: String, provider: { type: String, enum: ['cloudinary', 'local'] },
+  sha256: String, width: Number, height: Number, bytes: Number, mime: String,
+}, { _id: false });
+export const captureSchema = new mongoose.Schema({
   source: { type: String, enum: ['live-camera', 'gallery-upload'], required: true },
   capturedAt: Date,                       // device time of capture (live camera only, never invented)
   lat: Number, lng: Number, accuracy: Number,
   address: String, area: String,
   locationPermission: { type: String, enum: ['granted', 'denied', 'unavailable'], default: 'unavailable' },
   verified: { type: Boolean, default: false }, // live camera AND gps present
+  flags: { type: [String], default: [] },
 }, { _id: false });
 
 const schema = new mongoose.Schema({
@@ -41,6 +45,10 @@ const schema = new mongoose.Schema({
 
 schema.index({ geo: '2dsphere' });
 schema.index({ createdAt: -1 });
+schema.index({ citizen: 1, createdAt: -1, _id: -1 });
+schema.index({ status: 1, createdAt: -1, _id: -1 });
+schema.index({ 'photo.sha256': 1 }, { sparse: true });
+schema.index({ assignedCollector: 1, taskStatus: 1, updatedAt: -1 });
 schema.pre('validate', function () {
   if (!this.complaintId) this.complaintId = `ECO-${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
 });

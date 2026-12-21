@@ -8,4 +8,5 @@ const schema = new mongoose.Schema({
   read: { type: Boolean, default: false },
 }, { timestamps: true });
 schema.index({ user: 1, read: 1, createdAt: -1 });
+schema.index({ createdAt: 1 }, { expireAfterSeconds: (Number(process.env.NOTIFICATION_TTL_DAYS) || 90) * 86400 });
 export default mongoose.model('Notification', schema);
