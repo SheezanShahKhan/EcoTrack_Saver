@@ -62,3 +62,11 @@ Pending → (Under Review) → Approved → Assigned → In Progress → Complet
 
 ## Not included / next steps
 Automated tests, collector-side view of assigned pickup requests (admins manage pickups), pagination beyond 300 rows, image compression, refresh tokens.
+
+
+## Configuration
+Copy `ecotrack/server/.env.example` to `ecotrack/server/.env` and `ecotrack/client/.env.example` to `ecotrack/client/.env`.
+Generate a strong `JWT_SECRET` (at least 32 characters) for `ecotrack/server/.env`:
+```bash
+node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
+```
