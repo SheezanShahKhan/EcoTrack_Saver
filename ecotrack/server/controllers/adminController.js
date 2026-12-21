@@ -1,17 +1,20 @@
 import User from '../models/User.js';
 import Collector from '../models/Collector.js';
-import WasteReport, { CATEGORIES } from '../models/WasteReport.js';
+import WasteReport, { CATEGORIES, STATUSES, PRIORITIES } from '../models/WasteReport.js';
 import PickupRequest from '../models/PickupRequest.js';
 import SmartBin from '../models/SmartBin.js';
 import { asyncHandler, httpError } from '../utils/helpers.js';
+import { str, oid, oneOf, escapeRegex } from '../utils/sanitize.js';
 import { notifyUser } from '../utils/notify.js';
 import { cloudinaryConfigured } from '../services/storage.js';
 import { aiStatus } from '../services/aiClassifier.js';
 
 export const listUsers = asyncHandler(async (req, res) => {
   const q = {};
-  if (req.query.role) q.role = req.query.role;
-  if (req.query.q) q.$or = ['name', 'email'].map((f) => ({ [f]: new RegExp(req.query.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') }));
+  const role = oneOf(req.query.role, ['citizen', 'collector', 'admin']);
+  if (role) q.role = role;
+  const search = str(req.query.q, 40);
+  if (search) q.$or = ['name', 'email'].map((f) => ({ [f]: new RegExp(escapeRegex(search), 'i') }));
   res.json({ users: await User.find(q).sort('-createdAt').limit(300) });
 });
 export const setActive = asyncHandler(async (req, res) => {
@@ -29,7 +32,9 @@ export const listCollectors = asyncHandler(async (req, res) => {
   res.json({ collectors: users.map((u) => ({ ...u.toJSON(), profile: profiles.find((p) => p.user.equals(u._id)) || null, openTasks: openMap[u.id] || 0 })) });
 });
 export const createCollector = asyncHandler(async (req, res) => {
-  const { name, email, password, phone, vehicleNumber, zone } = req.body;
+  const { name, password, phone, vehicleNumber, zone } = req.body;
+  const email = str(req.body.email, 200);
+  if (!email) throw httpError(422, 'Valid email required');
   if (await User.findOne({ email: email.toLowerCase() })) throw httpError(409, 'An account with this email already exists');
   const user = await User.create({ name, email, password, phone, role: 'collector' });
   const profile = await Collector.create({ user: user.id, vehicleNumber, zone });
@@ -38,9 +43,15 @@ export const createCollector = asyncHandler(async (req, res) => {
 
 export const listReports = asyncHandler(async (req, res) => {
   const q = {};
-  for (const k of ['status', 'category', 'priority']) if (req.query[k]) q[k] = req.query[k];
+  const status = oneOf(req.query.status, STATUSES);
+  const category = oneOf(req.query.category, CATEGORIES);
+  const priority = oneOf(req.query.priority, PRIORITIES);
+  if (status) q.status = status;
+  if (category) q.category = category;
+  if (priority) q.priority = priority;
   if (req.query.unassigned === 'true') q.assignedCollector = null;
-  if (req.query.q) q.complaintId = new RegExp(req.query.q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+  const search = str(req.query.q, 40);
+  if (search) q.complaintId = new RegExp(escapeRegex(search), 'i');
   const reports = await WasteReport.find(q).sort('-createdAt').limit(300)
     .populate('citizen', 'name email phone').populate('assignedCollector', 'name phone');
   res.json({ reports });
@@ -74,7 +85,9 @@ export const assignReport = asyncHandler(async (req, res) => {
   const r = await WasteReport.findById(req.params.id);
   if (!r) throw httpError(404, 'Complaint not found');
   if (!['Approved', 'Assigned'].includes(r.status) || r.taskStatus === 'In Progress') throw httpError(400, 'Only approved complaints that have not started can be assigned');
-  const c = await User.findOne({ _id: req.body.collectorId, role: 'collector', isActive: true });
+  const collectorId = oid(req.body.collectorId);
+  if (!collectorId) throw httpError(422, 'Valid collectorId is required');
+  const c = await User.findOne({ _id: collectorId, role: 'collector', isActive: true });
   if (!c) throw httpError(404, 'Active collector not found');
   r.assignedCollector = c.id; r.status = 'Assigned'; r.taskStatus = 'Assigned';
   r.statusHistory.push({ status: 'Assigned', note: `Assigned to ${c.name}`, by: req.user.id });
@@ -122,7 +135,8 @@ export const analytics = asyncHandler(async (req, res) => {
 });
 
 export const listPickups = asyncHandler(async (req, res) => {
-  const q = req.query.status ? { status: req.query.status } : {};
+  const status = oneOf(req.query.status, ['Pending', 'Approved', 'Scheduled', 'Completed', 'Cancelled']);
+  const q = status ? { status } : {};
   res.json({ pickups: await PickupRequest.find(q).sort('-createdAt').limit(200).populate('citizen', 'name phone').populate('assignedCollector', 'name') });
 });
 export const updatePickup = asyncHandler(async (req, res) => {

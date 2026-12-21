@@ -1,15 +1,20 @@
 import User from '../models/User.js';
 import { asyncHandler, httpError, signToken } from '../utils/helpers.js';
+import { str } from '../utils/sanitize.js';
 
 export const register = asyncHandler(async (req, res) => {
-  const { name, email, password, phone, address } = req.body;
+  const { name, password, phone, address } = req.body;
+  const email = str(req.body.email, 200);
+  if (!email) throw httpError(422, 'Valid email required');
   if (await User.findOne({ email: email.toLowerCase() })) throw httpError(409, 'An account with this email already exists');
   const user = await User.create({ name, email, password, phone, address, role: 'citizen' }); // public signup is always citizen
   res.status(201).json({ token: signToken(user.id), user });
 });
 export const login = asyncHandler(async (req, res) => {
-  const user = await User.findOne({ email: req.body.email.toLowerCase() }).select('+password');
-  if (!user || !(await user.matchPassword(req.body.password))) throw httpError(401, 'Incorrect email or password');
+  const email = str(req.body.email, 200);
+  const password = str(req.body.password, 200);
+  const user = email ? await User.findOne({ email: email.toLowerCase() }).select('+password') : null;
+  if (!user || !password || !(await user.matchPassword(password))) throw httpError(401, 'Incorrect email or password');
   if (!user.isActive) throw httpError(403, 'This account has been deactivated');
   res.json({ token: signToken(user.id), user });
 });

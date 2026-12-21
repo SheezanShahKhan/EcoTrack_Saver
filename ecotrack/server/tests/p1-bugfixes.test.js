@@ -8,6 +8,7 @@ import { httpError } from '../utils/helpers.js';
 import { errorHandler } from '../middleware/error.js';
 import { str, oid, oneOf, csvIn, num, escapeRegex } from '../utils/sanitize.js';
 import SmartBin from '../models/SmartBin.js';
+import WasteReport from '../models/WasteReport.js';
 
 describe('P1-T4 bugfixes', () => {
   before(async () => {
@@ -59,5 +60,23 @@ describe('P1-T4 bugfixes', () => {
       const res = await request(app).post('/api/bins/ingest').set('x-device-key', 'legacy-test-key').send({ binId: 'BIN-T4', fillPercentage: bad });
       assert.equal(res.status, 422, `expected 422 for ${JSON.stringify(bad)}`);
     }
+  });
+
+  it('d: NoSQL operator injection in admin/reports and admin/users query params is neutralized', async () => {
+    const { user: citizen } = await createAndLoginUser({ role: 'citizen' });
+    const { token: adminToken } = await createAndLoginUser({ role: 'admin' });
+    await WasteReport.create({
+      citizen: citizen._id, category: 'Plastic', description: 'Bottle pile',
+      photo: { url: '/uploads/00000000-0000-4000-8000-000000000001.jpg', storage: 'local' },
+      capture: { source: 'gallery-upload', verified: false },
+    });
+
+    const res1 = await request(app).get('/api/admin/reports?status[$ne]=Rejected').set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(res1.status, 200);
+    assert.equal(res1.body.reports.length, 1);
+
+    const res2 = await request(app).get('/api/admin/users?role[$ne]=admin').set('Authorization', `Bearer ${adminToken}`);
+    assert.equal(res2.status, 200);
+    assert.ok(res2.body.users.some((u) => u.role === 'admin'));
   });
 });
