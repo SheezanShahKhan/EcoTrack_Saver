@@ -79,4 +79,26 @@ describe('P1-T4 bugfixes', () => {
     assert.equal(res2.status, 200);
     assert.ok(res2.body.users.some((u) => u.role === 'admin'));
   });
+
+  it('e: reviewReport only allows Pending/Under Review and Rejected is terminal', async () => {
+    const { user: citizen } = await createAndLoginUser({ role: 'citizen' });
+    const { token: adminToken } = await createAndLoginUser({ role: 'admin' });
+    const report = await WasteReport.create({
+      citizen: citizen._id, category: 'Plastic', description: 'Bottle pile', status: 'Approved',
+      photo: { url: '/uploads/00000000-0000-4000-8000-000000000002.jpg', storage: 'local' },
+      capture: { source: 'gallery-upload', verified: false },
+    });
+
+    const r1 = await request(app).patch(`/api/admin/reports/${report._id}/review`).set('Authorization', `Bearer ${adminToken}`).send({ decision: 'approve' });
+    assert.equal(r1.status, 400);
+    assert.equal(r1.body.code, 'INVALID_TRANSITION');
+
+    const rejected = await WasteReport.create({
+      citizen: citizen._id, category: 'Plastic', description: 'Rejected pile', status: 'Rejected',
+      photo: { url: '/uploads/00000000-0000-4000-8000-000000000003.jpg', storage: 'local' },
+      capture: { source: 'gallery-upload', verified: false },
+    });
+    const r2 = await request(app).patch(`/api/admin/reports/${rejected._id}/review`).set('Authorization', `Bearer ${adminToken}`).send({ decision: 'approve' });
+    assert.equal(r2.status, 400);
+  });
 });

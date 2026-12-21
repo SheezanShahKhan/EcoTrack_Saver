@@ -60,7 +60,7 @@ export const listReports = asyncHandler(async (req, res) => {
 export const reviewReport = asyncHandler(async (req, res) => {
   const r = await WasteReport.findById(req.params.id);
   if (!r) throw httpError(404, 'Complaint not found');
-  if (['Completed', 'In Progress'].includes(r.status)) throw httpError(400, `A ${r.status.toLowerCase()} complaint can no longer be reviewed`);
+  if (!['Pending', 'Under Review'].includes(r.status)) throw httpError(400, `A ${r.status.toLowerCase()} complaint can no longer be reviewed`, 'INVALID_TRANSITION');
   const { decision, reason, priority } = req.body;
   const map = { review: 'Under Review', approve: 'Approved', reject: 'Rejected' };
   if (!map[decision]) throw httpError(422, 'decision must be review, approve or reject');
@@ -142,10 +142,23 @@ export const listPickups = asyncHandler(async (req, res) => {
 export const updatePickup = asyncHandler(async (req, res) => {
   const p = await PickupRequest.findById(req.params.id);
   if (!p) throw httpError(404, 'Pickup request not found');
+  if (['Completed', 'Cancelled'].includes(p.status)) throw httpError(400, `A ${p.status.toLowerCase()} pickup can no longer be updated`, 'INVALID_TRANSITION');
   const { status, collectorId, scheduledDate } = req.body;
-  if (status) p.status = status;
-  if (scheduledDate) p.scheduledDate = scheduledDate;
-  if (collectorId) { if (!(await User.exists({ _id: collectorId, role: 'collector' }))) throw httpError(404, 'Collector not found'); p.assignedCollector = collectorId; }
+  if (status !== undefined) {
+    const validStatus = oneOf(status, ['Pending', 'Approved', 'Scheduled', 'Completed', 'Cancelled']);
+    if (!validStatus) throw httpError(422, 'Invalid pickup status');
+    p.status = validStatus;
+  }
+  if (scheduledDate !== undefined) {
+    const d = new Date(scheduledDate);
+    if (Number.isNaN(d.getTime())) throw httpError(422, 'Invalid scheduledDate');
+    p.scheduledDate = d;
+  }
+  if (collectorId !== undefined) {
+    const cid = oid(collectorId);
+    if (!cid || !(await User.exists({ _id: cid, role: 'collector' }))) throw httpError(404, 'Collector not found');
+    p.assignedCollector = cid;
+  }
   await p.save();
   await notifyUser(p.citizen, { type: 'pickup_update', title: `Pickup ${p.status.toLowerCase()}`, message: p.scheduledDate ? `Scheduled for ${p.scheduledDate.toDateString()}` : 'Your pickup request was updated', link: '/citizen/pickups' });
   res.json({ pickup: p });
