@@ -41,4 +41,8 @@ describe('P1-T4 bugfixes', () => {
     assert.ok(Number.isNaN(num([])));
     assert.equal(escapeRegex('a.b*'), 'a\\.b\\*');
   });
+
+  it('b: app sets trust proxy from env.TRUST_PROXY (default false)', () => {
+    assert.equal(app.get('trust proxy'), false);
+  });
 });
