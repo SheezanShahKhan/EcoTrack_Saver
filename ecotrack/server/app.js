@@ -3,13 +3,13 @@ import cors from 'cors';
 import helmet from 'helmet';
 import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
-import rateLimit from 'express-rate-limit';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import routes from './routes/index.js';
 import { notFound, errorHandler } from './middleware/error.js';
 import { env } from './config/env.js';
 import { httpError } from './utils/helpers.js';
+import rateLimits from './middleware/rateLimits.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -25,7 +25,7 @@ app.use('/uploads', (req, res, next) => {
   res.set({ 'Content-Security-Policy': "default-src 'none'; sandbox", 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline', 'Cross-Origin-Resource-Policy': 'cross-origin' });
   next();
 }, express.static(UPLOADS, { dotfiles: 'deny', index: false, redirect: false, maxAge: '365d', immutable: true }));
-app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 100, standardHeaders: true, legacyHeaders: false }));
+app.use('/api', rateLimits.api);
 app.use('/api', routes);
 app.use(notFound);
 app.use(errorHandler);

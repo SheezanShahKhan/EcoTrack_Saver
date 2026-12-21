@@ -26,10 +26,16 @@ export const createPickup = asyncHandler(async (req, res) => {
 });
 export const myPickups = asyncHandler(async (req, res) => res.json({ pickups: await PickupRequest.find({ citizen: req.user.id }).sort('-createdAt').limit(200).populate('assignedCollector', 'name') }));
 
+let statsMemo = null;
 export const publicStats = asyncHandler(async (req, res) => {
+  if (process.env.NODE_ENV !== 'test' && statsMemo && Date.now() - statsMemo.at < 60000) {
+    return res.json(statsMemo.data);
+  }
   const [citizens, collectors, reports, completed] = await Promise.all([
     User.countDocuments({ role: 'citizen' }), User.countDocuments({ role: 'collector' }),
     WasteReport.countDocuments(), WasteReport.countDocuments({ status: 'Completed' }),
   ]);
-  res.json({ citizens, collectors, reports, completed });
+  const data = { citizens, collectors, reports, completed };
+  statsMemo = { at: Date.now(), data };
+  res.json(data);
 });

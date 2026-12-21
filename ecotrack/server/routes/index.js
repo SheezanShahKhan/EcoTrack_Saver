@@ -3,6 +3,7 @@ import { body } from 'express-validator';
 import validate from '../middleware/validate.js';
 import upload from '../middleware/upload.js';
 import imageGuard from '../middleware/imageGuard.js';
+import rateLimits from '../middleware/rateLimits.js';
 import { protect, authorize } from '../middleware/auth.js';
 import * as auth from '../controllers/authController.js';
 import * as reports from '../controllers/reportController.js';
@@ -17,10 +18,10 @@ const strongPw = body('password').isLength({ min: 8 }).withMessage('Password mus
 
 // public
 r.get('/health', (req, res) => res.json({ ok: true }));
-r.get('/public/stats', misc.publicStats);
-r.post('/auth/register', [body('name').trim().isLength({ min: 2 }).withMessage('Name is required'), body('email').isEmail().withMessage('Valid email required'), strongPw, validate], auth.register);
-r.post('/auth/login', [body('email').isEmail().withMessage('Valid email required'), body('password').notEmpty().withMessage('Password required'), validate], auth.login);
-bins.ingest && r.post('/bins/ingest', bins.ingest); // device key protected inside the controller
+r.get('/public/stats', rateLimits.publicRead, misc.publicStats);
+r.post('/auth/register', rateLimits.register, [body('name').trim().isLength({ min: 2 }).withMessage('Name is required'), body('email').isEmail().withMessage('Valid email required'), strongPw, validate], auth.register);
+r.post('/auth/login', rateLimits.login, [body('email').isEmail().withMessage('Valid email required'), body('password').notEmpty().withMessage('Password required'), validate], auth.login);
+bins.ingest && r.post('/bins/ingest', rateLimits.ingest, bins.ingest); // device key protected inside the controller
 r.use(publicOps);
 
 // authenticated
@@ -31,12 +32,12 @@ r.patch('/auth/profile', auth.updateProfile);
 r.get('/notifications', misc.listNotifications);
 r.patch('/notifications/read-all', misc.readAll);
 r.patch('/notifications/:id/read', misc.readOne);
-r.get('/geo/reverse', reports.geoReverse);
+r.get('/geo/reverse', rateLimits.geo, reports.geoReverse);
 r.get('/ai/status', reports.aiInfo);
-r.post('/ai/classify', authorize('citizen'), upload.single('image'), imageGuard, reports.classify);
+r.post('/ai/classify', authorize('citizen'), rateLimits.ai, upload.single('image'), imageGuard, reports.classify);
 
 // citizen
-r.post('/reports', authorize('citizen'), upload.single('photo'), imageGuard, reports.createReport);
+r.post('/reports', authorize('citizen'), rateLimits.upload, upload.single('photo'), imageGuard, reports.createReport);
 r.get('/reports/mine', authorize('citizen'), reports.myReports);
 r.get('/reports/:id', reports.getReport); // role-checked inside
 r.post('/pickups', authorize('citizen'), [body('wasteType').notEmpty(), body('address').trim().notEmpty().withMessage('Address is required'), validate], misc.createPickup);
@@ -45,7 +46,7 @@ r.get('/pickups/mine', authorize('citizen'), misc.myPickups);
 // collector
 r.get('/collector/tasks', authorize('collector'), collector.myTasks);
 r.patch('/collector/tasks/:id/status', authorize('collector'), collector.updateTaskStatus);
-r.post('/collector/tasks/:id/complete', authorize('collector'), upload.single('photo'), imageGuard, collector.completeTask);
+r.post('/collector/tasks/:id/complete', authorize('collector'), rateLimits.completion, upload.single('photo'), imageGuard, collector.completeTask);
 
 // bins
 r.get('/bins', authorize('admin', 'collector'), bins.listBins);
