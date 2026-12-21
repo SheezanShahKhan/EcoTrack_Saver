@@ -4,6 +4,7 @@ import { asyncHandler, httpError } from '../utils/helpers.js';
 import { num, oid } from '../utils/sanitize.js';
 import { applyReading, simulateTick } from '../services/binService.js';
 import { notifyUser } from '../utils/notify.js';
+import { authenticateIngest, rotateKey as rotateDeviceKey, revokeKey as revokeDeviceKey } from '../services/deviceKeyService.js';
 
 export const listBins = asyncHandler(async (req, res) => {
   const q = req.user.role === 'collector' ? { assignedCollector: req.user.id } : {};
@@ -38,13 +39,14 @@ export const emptyBin = asyncHandler(async (req, res) => {
   res.json({ bin });
 });
 export const simulate = asyncHandler(async (req, res) => res.json({ updated: await simulateTick() }));
+export const rotateKey = asyncHandler(async (req, res) => res.json(await rotateDeviceKey(req.params.id)));
+export const revokeKey = asyncHandler(async (req, res) => res.json(await revokeDeviceKey(req.params.id)));
 /** Endpoint for real hardware: POST { binId, fillPercentage } with header x-device-key. */
 export const ingest = asyncHandler(async (req, res) => {
-  if (!process.env.DEVICE_API_KEY || req.headers['x-device-key'] !== process.env.DEVICE_API_KEY) throw httpError(401, 'Invalid device key');
-  const bin = await SmartBin.findOne({ binId: String(req.body.binId || '').toUpperCase() });
-  if (!bin) throw httpError(404, 'Unknown binId');
+  const bin = await authenticateIngest(req.get('x-device-key'), req.body.binId);
   const v = num(req.body.fillPercentage);
   if (!Number.isFinite(v) || v < 0 || v > 100) throw httpError(422, 'fillPercentage must be 0-100');
   bin.isSimulated = false; // real hardware has taken over this bin
+  bin.apiKeyLastUsedAt = new Date();
   res.json({ bin: await applyReading(bin, v) });
 });

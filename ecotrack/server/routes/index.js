@@ -52,6 +52,8 @@ r.post('/bins', authorize('admin'), bins.createBin);
 r.post('/bins/simulate', authorize('admin'), bins.simulate);
 r.post('/bins/:id/assign', authorize('admin'), bins.assignBin);
 r.post('/bins/:id/empty', authorize('admin', 'collector'), bins.emptyBin);
+r.post('/bins/:id/rotate-key', authorize('admin'), bins.rotateKey);
+r.post('/bins/:id/revoke-key', authorize('admin'), bins.revokeKey);
 
 // admin
 r.use('/admin', authorize('admin'));

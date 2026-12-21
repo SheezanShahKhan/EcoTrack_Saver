@@ -50,6 +50,7 @@ describe('P1-T4 bugfixes', () => {
 
   it('c: bin ingest stores 0 and rejects null/empty/array/boolean fillPercentage', async () => {
     process.env.DEVICE_API_KEY = 'legacy-test-key';
+    process.env.LEGACY_DEVICE_KEY_ENABLED = 'true';
     await SmartBin.create({ binId: 'BIN-T4', name: 'Test Bin', location: { lat: 18.4, lng: 79.1 }, fillPercentage: 50 });
 
     const okRes = await request(app).post('/api/bins/ingest').set('x-device-key', 'legacy-test-key').send({ binId: 'BIN-T4', fillPercentage: 0 });
