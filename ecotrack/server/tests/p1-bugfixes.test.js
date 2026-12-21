@@ -121,6 +121,7 @@ describe('P1-T4 bugfixes', () => {
   it('g: list endpoints cap results at 200', async () => {
     const { user: citizen, token: citizenToken } = await createAndLoginUser({ role: 'citizen' });
     const docs = Array.from({ length: 205 }, (_, i) => ({
+      complaintId: `ECO-CAP-${i}`,
       citizen: citizen._id, category: 'Plastic', description: `Report ${i}`,
       photo: { url: '/uploads/00000000-0000-4000-8000-000000000005.jpg', storage: 'local' },
       capture: { source: 'gallery-upload', verified: false },

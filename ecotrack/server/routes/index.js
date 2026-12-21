@@ -9,6 +9,7 @@ import * as collector from '../controllers/collectorController.js';
 import * as admin from '../controllers/adminController.js';
 import * as bins from '../controllers/binController.js';
 import * as misc from '../controllers/miscController.js';
+import publicOps from './publicOps.js';
 
 const r = Router();
 const strongPw = body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters');
@@ -19,10 +20,12 @@ r.get('/public/stats', misc.publicStats);
 r.post('/auth/register', [body('name').trim().isLength({ min: 2 }).withMessage('Name is required'), body('email').isEmail().withMessage('Valid email required'), strongPw, validate], auth.register);
 r.post('/auth/login', [body('email').isEmail().withMessage('Valid email required'), body('password').notEmpty().withMessage('Password required'), validate], auth.login);
 bins.ingest && r.post('/bins/ingest', bins.ingest); // device key protected inside the controller
+r.use(publicOps);
 
 // authenticated
 r.use(protect);
 r.get('/auth/me', auth.me);
+r.post('/auth/logout-all', auth.logoutAll);
 r.patch('/auth/profile', auth.updateProfile);
 r.get('/notifications', misc.listNotifications);
 r.patch('/notifications/read-all', misc.readAll);

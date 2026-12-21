@@ -8,6 +8,8 @@ import { str, oid, oneOf, escapeRegex } from '../utils/sanitize.js';
 import { notifyUser } from '../utils/notify.js';
 import { cloudinaryConfigured } from '../services/storage.js';
 import { aiStatus } from '../services/aiClassifier.js';
+import { revokeAllForUser } from '../services/tokenService.js';
+import { disconnectUser } from '../services/socket.js';
 
 export const listUsers = asyncHandler(async (req, res) => {
   const q = {};
@@ -21,7 +23,10 @@ export const setActive = asyncHandler(async (req, res) => {
   const u = await User.findById(req.params.id);
   if (!u) throw httpError(404, 'User not found');
   if (u.id === req.user.id) throw httpError(400, 'You cannot deactivate your own account');
-  u.isActive = !!req.body.isActive; await u.save();
+  u.isActive = !!req.body.isActive;
+  if (!u.isActive) u.tokenVersion = (u.tokenVersion ?? 0) + 1;
+  await u.save();
+  if (!u.isActive) { await revokeAllForUser(u.id); disconnectUser(u.id); }
   res.json({ user: u });
 });
 export const listCollectors = asyncHandler(async (req, res) => {
