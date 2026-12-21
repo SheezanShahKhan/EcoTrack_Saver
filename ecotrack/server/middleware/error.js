@@ -7,5 +7,9 @@ export const errorHandler = (err, req, res, next) => { // eslint-disable-line
   else if (err.code === 11000) { status = 409; message = `Already exists: ${Object.keys(err.keyValue || {}).join(', ')}`; }
   else if (err.name === 'MulterError') { status = 400; message = err.message; }
   if (status >= 500) console.error(err);
-  res.status(status).json({ message: status >= 500 && process.env.NODE_ENV === 'production' ? 'Server error' : message });
+  res.status(status).json({
+    message: status >= 500 && process.env.NODE_ENV === 'production' ? 'Server error' : message,
+    ...(err.errorCode && { code: err.errorCode }),
+    ...(err.extra || {}),
+  });
 };
