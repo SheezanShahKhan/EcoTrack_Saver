@@ -49,7 +49,7 @@ Seed logins: `admin@ecotrack.local / Admin@12345`, `collector@ecotrack.local / C
 - Gallery uploads are accepted but stored as `gallery-upload`, with no capture time and flagged **unverified**.
 - Denied or unavailable location is recorded (`locationPermission`) and shown; coordinates are never invented.
 - `capture.capturedAt` (device time) and `createdAt` (server time) are stored separately. The server rejects future capture times.
-- The original photo is stored untouched. Metadata is displayed beside it, not burned into the image.
+- Uploaded photos are validated, stripped of EXIF/metadata, and re-encoded as JPEG before storage. Metadata is displayed beside the photo, not burned into the image.
 - Collectors upload completion proof through the same capture flow.
 
 **Honest limitation:** a determined user can forge `captureSource`, time and GPS values in a direct API call, because browsers cannot cryptographically attest a camera frame. "Verified" means "captured through the in-app camera flow with GPS", and admins review the evidence.
@@ -70,3 +70,21 @@ Generate a strong `JWT_SECRET` (at least 32 characters) for `ecotrack/server/.en
 ```bash
 node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ```
+
+## Authentication & Sessions (P1)
+- Access tokens are short-lived JWTs (`JWT_EXPIRES_IN=15m`) kept in memory on the client (no `localStorage`).
+- Refresh tokens are stored in an `HttpOnly`, `SameSite=Lax` cookie (`eco_rt`, path `/api/auth`) and hashed with SHA-256 at rest in MongoDB (`RefreshToken`), with family rotation and reuse detection.
+- `POST /api/auth/refresh` rotates the cookie and issues a new access token; `POST /api/auth/logout` revokes the token family; `POST /api/auth/logout-all` revokes all sessions and increments `User.tokenVersion`.
+- Deployment note: `eco_rt` works out of the box for `localhost:5173 -> localhost:5000` (same site). In production, serve client and API under the same registrable domain (or proxy `/api` through the client origin).
+
+## Smart Bin Device Keys (P1)
+- Hardware devices authenticate `POST /api/bins/ingest` using per-bin keys (`x-device-key: ecb_...`) generated via `POST /api/bins/:id/rotate-key` and revoked via `POST /api/bins/:id/revoke-key`.
+- Keys are stored as SHA-256 hashes and shown once on rotation. The legacy shared `DEVICE_API_KEY` is disabled by default unless `LEGACY_DEVICE_KEY_ENABLED=true`.
+
+## Phase 1 Release Notes
+1. **One forced re-login:** Legacy `eco_token` in `localStorage` is cleared on load; access tokens are 15-minute in-memory JWTs backed by HttpOnly `eco_rt` refresh cookies.
+2. **Per-bin device keys:** Hardware must be re-keyed via `POST /api/bins/:id/rotate-key`; legacy `DEVICE_API_KEY` is ignored unless `LEGACY_DEVICE_KEY_ENABLED=true`.
+3. **Stricter state transitions:** Report review decisions are allowed only from `Pending` / `Under Review`, `Rejected` is terminal, and pickups cannot leave `Completed` / `Cancelled`.
+4. **Re-encoded evidence photos:** Uploaded images are validated with `sharp`, stripped of EXIF/metadata, and stored as JPEG.
+5. **List endpoint caps:** List endpoints are capped at 200 items.
+6. **Tiered rate limiting:** The blanket `/api/auth` limiter is replaced by per-endpoint rate-limit tiers (`RATE_LIMITED`, HTTP 429).
