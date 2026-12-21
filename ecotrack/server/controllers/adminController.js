@@ -15,7 +15,7 @@ export const listUsers = asyncHandler(async (req, res) => {
   if (role) q.role = role;
   const search = str(req.query.q, 40);
   if (search) q.$or = ['name', 'email'].map((f) => ({ [f]: new RegExp(escapeRegex(search), 'i') }));
-  res.json({ users: await User.find(q).sort('-createdAt').limit(300) });
+  res.json({ users: await User.find(q).sort('-createdAt').limit(200) });
 });
 export const setActive = asyncHandler(async (req, res) => {
   const u = await User.findById(req.params.id);
@@ -52,7 +52,7 @@ export const listReports = asyncHandler(async (req, res) => {
   if (req.query.unassigned === 'true') q.assignedCollector = null;
   const search = str(req.query.q, 40);
   if (search) q.complaintId = new RegExp(escapeRegex(search), 'i');
-  const reports = await WasteReport.find(q).sort('-createdAt').limit(300)
+  const reports = await WasteReport.find(q).sort('-createdAt').limit(200)
     .populate('citizen', 'name email phone').populate('assignedCollector', 'name phone');
   res.json({ reports });
 });

@@ -11,7 +11,7 @@ const pop = { path: 'citizen', select: 'name phone' };
 export const myTasks = asyncHandler(async (req, res) => {
   const completed = req.query.scope === 'completed';
   const tasks = await WasteReport.find({ assignedCollector: req.user.id, taskStatus: completed ? 'Completed' : { $ne: 'Completed' } })
-    .sort(completed ? '-completion.completedAt' : '-updatedAt').populate(pop);
+    .sort(completed ? '-completion.completedAt' : '-updatedAt').limit(200).populate(pop);
   res.json({ tasks });
 });
 

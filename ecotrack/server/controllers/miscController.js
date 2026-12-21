@@ -24,7 +24,7 @@ export const createPickup = asyncHandler(async (req, res) => {
   await notifyAdmins({ type: 'pickup_request', title: 'New pickup request', message: `${req.user.name} requested a ${pickup.wasteType} pickup`, link: '/admin/pickups' });
   res.status(201).json({ pickup });
 });
-export const myPickups = asyncHandler(async (req, res) => res.json({ pickups: await PickupRequest.find({ citizen: req.user.id }).sort('-createdAt').populate('assignedCollector', 'name') }));
+export const myPickups = asyncHandler(async (req, res) => res.json({ pickups: await PickupRequest.find({ citizen: req.user.id }).sort('-createdAt').limit(200).populate('assignedCollector', 'name') }));
 
 export const publicStats = asyncHandler(async (req, res) => {
   const [citizens, collectors, reports, completed] = await Promise.all([

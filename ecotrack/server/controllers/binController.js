@@ -7,7 +7,7 @@ import { notifyUser } from '../utils/notify.js';
 
 export const listBins = asyncHandler(async (req, res) => {
   const q = req.user.role === 'collector' ? { assignedCollector: req.user.id } : {};
-  res.json({ bins: await SmartBin.find(q).sort('-fillPercentage').populate('assignedCollector', 'name') });
+  res.json({ bins: await SmartBin.find(q).sort('-fillPercentage').limit(200).populate('assignedCollector', 'name') });
 });
 export const createBin = asyncHandler(async (req, res) => {
   const { binId, name, lat, lng, address, fillPercentage, isSimulated } = req.body;

@@ -117,4 +117,19 @@ describe('P1-T4 bugfixes', () => {
     assert.equal(res.body.report.citizen.email, undefined);
     assert.equal(res.body.report.citizen.password, undefined);
   });
+
+  it('g: list endpoints cap results at 200', async () => {
+    const { user: citizen, token: citizenToken } = await createAndLoginUser({ role: 'citizen' });
+    const docs = Array.from({ length: 205 }, (_, i) => ({
+      citizen: citizen._id, category: 'Plastic', description: `Report ${i}`,
+      photo: { url: '/uploads/00000000-0000-4000-8000-000000000005.jpg', storage: 'local' },
+      capture: { source: 'gallery-upload', verified: false },
+    }));
+    await WasteReport.insertMany(docs);
+
+    const res = await request(app).get('/api/reports/mine').set('Authorization', `Bearer ${citizenToken}`);
+    assert.equal(res.status, 200);
+    assert.ok(Array.isArray(res.body.reports));
+    assert.equal(res.body.reports.length, 200);
+  });
 });
