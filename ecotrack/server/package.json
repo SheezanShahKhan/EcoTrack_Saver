@@ -6,7 +6,8 @@
     "dev": "node --watch server.js",
     "start": "node server.js",
     "seed": "node seed.js",
-    "test": "node scripts/test-runner.js"
+    "test": "node scripts/test-runner.js",
+    "migrate:p1": "node scripts/migrate-p1.js"
   },
   "dependencies": {
     "bcrypt": "^5.1.1",
