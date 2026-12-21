@@ -5,6 +5,7 @@ import { classifyImage, aiStatus } from '../services/aiClassifier.js';
 import { reverseGeocode } from '../services/geocode.js';
 import { notifyAdmins } from '../utils/notify.js';
 import { parseCapture, geoFrom } from '../utils/capture.js';
+import { evaluateCapture, BLOCKING_FLAGS } from '../services/captureService.js';
 
 const populate = [{ path: 'citizen', select: 'name email phone' }, { path: 'assignedCollector', select: 'name phone email' }];
 const collectorPopulate = [{ path: 'citizen', select: 'name phone' }, { path: 'assignedCollector', select: 'name phone' }];
@@ -19,7 +20,10 @@ export const createReport = asyncHandler(async (req, res) => {
     const g = await reverseGeocode(capture.lat, capture.lng);
     capture.address = g.address || ''; capture.area = capture.area || g.area || '';
   }
-  const photo = await storeImage(req.file, 'reports');
+  const { flags } = await evaluateCapture({ userId: req.user.id, role: req.user.role, capture, sha256: req.file.sha256 });
+  capture.flags = flags;
+  capture.verified = capture.verified && !flags.some((f) => BLOCKING_FLAGS.has(f));
+  const photo = { ...(await storeImage(req.file, 'reports')), sha256: req.file.sha256, ...req.file.meta };
   const aiMode = ['live', 'demo'].includes(b.aiMode) ? b.aiMode : undefined;
   const report = await WasteReport.create({
     citizen: req.user.id, category: b.category, description: b.description, photo, capture, geo: geoFrom(capture),

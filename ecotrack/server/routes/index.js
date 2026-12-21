@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { body } from 'express-validator';
 import validate from '../middleware/validate.js';
 import upload from '../middleware/upload.js';
+import imageGuard from '../middleware/imageGuard.js';
 import { protect, authorize } from '../middleware/auth.js';
 import * as auth from '../controllers/authController.js';
 import * as reports from '../controllers/reportController.js';
@@ -32,10 +33,10 @@ r.patch('/notifications/read-all', misc.readAll);
 r.patch('/notifications/:id/read', misc.readOne);
 r.get('/geo/reverse', reports.geoReverse);
 r.get('/ai/status', reports.aiInfo);
-r.post('/ai/classify', authorize('citizen'), upload.single('image'), reports.classify);
+r.post('/ai/classify', authorize('citizen'), upload.single('image'), imageGuard, reports.classify);
 
 // citizen
-r.post('/reports', authorize('citizen'), upload.single('photo'), reports.createReport);
+r.post('/reports', authorize('citizen'), upload.single('photo'), imageGuard, reports.createReport);
 r.get('/reports/mine', authorize('citizen'), reports.myReports);
 r.get('/reports/:id', reports.getReport); // role-checked inside
 r.post('/pickups', authorize('citizen'), [body('wasteType').notEmpty(), body('address').trim().notEmpty().withMessage('Address is required'), validate], misc.createPickup);
@@ -44,7 +45,7 @@ r.get('/pickups/mine', authorize('citizen'), misc.myPickups);
 // collector
 r.get('/collector/tasks', authorize('collector'), collector.myTasks);
 r.patch('/collector/tasks/:id/status', authorize('collector'), collector.updateTaskStatus);
-r.post('/collector/tasks/:id/complete', authorize('collector'), upload.single('photo'), collector.completeTask);
+r.post('/collector/tasks/:id/complete', authorize('collector'), upload.single('photo'), imageGuard, collector.completeTask);
 
 // bins
 r.get('/bins', authorize('admin', 'collector'), bins.listBins);

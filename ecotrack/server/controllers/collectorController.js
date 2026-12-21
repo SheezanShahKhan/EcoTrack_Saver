@@ -3,6 +3,7 @@ import Collector from '../models/Collector.js';
 import { asyncHandler, httpError } from '../utils/helpers.js';
 import { storeImage } from '../services/storage.js';
 import { parseCapture } from '../utils/capture.js';
+import { evaluateCapture, BLOCKING_FLAGS } from '../services/captureService.js';
 import { notifyUser, notifyAdmins } from '../utils/notify.js';
 import { emitTo } from '../services/socket.js';
 
@@ -42,7 +43,10 @@ export const completeTask = asyncHandler(async (req, res) => {
   if (r.taskStatus !== 'In Progress') throw httpError(400, 'Start the collection before uploading proof');
   if (!req.file) throw httpError(400, 'A proof photo is required');
   const capture = parseCapture(req.body);
-  const photo = await storeImage(req.file, 'completion');
+  const { flags } = await evaluateCapture({ userId: req.user.id, role: req.user.role, capture, sha256: req.file.sha256 });
+  capture.flags = flags;
+  capture.verified = capture.verified && !flags.some((f) => BLOCKING_FLAGS.has(f));
+  const photo = { ...(await storeImage(req.file, 'completion')), sha256: req.file.sha256, ...req.file.meta };
   r.completion = { photo, capture, notes: req.body.notes, completedAt: new Date() };
   r.status = 'Completed'; r.taskStatus = 'Completed';
   r.statusHistory.push({ status: 'Completed', note: capture.verified ? 'Proof uploaded (live camera + GPS)' : 'Proof uploaded (unverified capture)', by: req.user.id });

@@ -9,6 +9,7 @@ import { fileURLToPath } from 'url';
 import routes from './routes/index.js';
 import { notFound, errorHandler } from './middleware/error.js';
 import { env } from './config/env.js';
+import { httpError } from './utils/helpers.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const app = express();
@@ -18,7 +19,12 @@ app.use(cors({ origin: (process.env.CLIENT_URL || 'http://localhost:5173').split
 app.use(express.json({ limit: '1mb' }));
 app.use(cookieParser());
 if (process.env.NODE_ENV !== 'test') app.use(morgan('dev'));
-app.use('/uploads', express.static(path.join(__dirname, 'uploads')));
+const UPLOADS = path.join(__dirname, 'uploads');
+app.use('/uploads', (req, res, next) => {
+  if (!/^\/[0-9a-f-]{36}\.(jpe?g|png|webp)$/i.test(req.path)) return next(httpError(404, 'Not found'));
+  res.set({ 'Content-Security-Policy': "default-src 'none'; sandbox", 'X-Content-Type-Options': 'nosniff', 'Content-Disposition': 'inline', 'Cross-Origin-Resource-Policy': 'cross-origin' });
+  next();
+}, express.static(UPLOADS, { dotfiles: 'deny', index: false, redirect: false, maxAge: '365d', immutable: true }));
 app.use('/api/auth', rateLimit({ windowMs: 15 * 60 * 1000, limit: 100, standardHeaders: true, legacyHeaders: false }));
 app.use('/api', routes);
 app.use(notFound);
