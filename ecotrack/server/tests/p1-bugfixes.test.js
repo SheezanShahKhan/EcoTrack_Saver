@@ -7,6 +7,7 @@ import { createAndLoginUser } from './helpers/auth.js';
 import { httpError } from '../utils/helpers.js';
 import { errorHandler } from '../middleware/error.js';
 import { str, oid, oneOf, csvIn, num, escapeRegex } from '../utils/sanitize.js';
+import SmartBin from '../models/SmartBin.js';
 
 describe('P1-T4 bugfixes', () => {
   before(async () => {
@@ -44,5 +45,19 @@ describe('P1-T4 bugfixes', () => {
 
   it('b: app sets trust proxy from env.TRUST_PROXY (default false)', () => {
     assert.equal(app.get('trust proxy'), false);
+  });
+
+  it('c: bin ingest stores 0 and rejects null/empty/array/boolean fillPercentage', async () => {
+    process.env.DEVICE_API_KEY = 'legacy-test-key';
+    await SmartBin.create({ binId: 'BIN-T4', name: 'Test Bin', location: { lat: 18.4, lng: 79.1 }, fillPercentage: 50 });
+
+    const okRes = await request(app).post('/api/bins/ingest').set('x-device-key', 'legacy-test-key').send({ binId: 'BIN-T4', fillPercentage: 0 });
+    assert.equal(okRes.status, 200);
+    assert.equal(okRes.body.bin.fillPercentage, 0);
+
+    for (const bad of [null, '', [], false, true, {}]) {
+      const res = await request(app).post('/api/bins/ingest').set('x-device-key', 'legacy-test-key').send({ binId: 'BIN-T4', fillPercentage: bad });
+      assert.equal(res.status, 422, `expected 422 for ${JSON.stringify(bad)}`);
+    }
   });
 });
