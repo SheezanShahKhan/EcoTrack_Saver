@@ -7,6 +7,7 @@ import { notifyAdmins } from '../utils/notify.js';
 import { parseCapture, geoFrom } from '../utils/capture.js';
 
 const populate = [{ path: 'citizen', select: 'name email phone' }, { path: 'assignedCollector', select: 'name phone email' }];
+const collectorPopulate = [{ path: 'citizen', select: 'name phone' }, { path: 'assignedCollector', select: 'name phone' }];
 
 export const createReport = asyncHandler(async (req, res) => {
   if (!req.file) throw httpError(400, 'A photo is required');
@@ -32,12 +33,13 @@ export const createReport = asyncHandler(async (req, res) => {
 });
 
 export const myReports = asyncHandler(async (req, res) => {
-  const reports = await WasteReport.find({ citizen: req.user.id }).sort('-createdAt').populate(populate);
+  const reports = await WasteReport.find({ citizen: req.user.id }).sort('-createdAt').limit(200).populate(collectorPopulate);
   res.json({ reports });
 });
 
 export const getReport = asyncHandler(async (req, res) => {
-  const r = await WasteReport.findById(req.params.id).populate(populate).populate('statusHistory.by', 'name role');
+  const pop = req.user.role === 'collector' ? collectorPopulate : populate;
+  const r = await WasteReport.findById(req.params.id).populate(pop).populate('statusHistory.by', 'name role');
   if (!r) throw httpError(404, 'Complaint not found');
   const { role, id } = req.user;
   const ok = role === 'admin' || (role === 'citizen' && r.citizen._id.toString() === id) || (role === 'collector' && r.assignedCollector?._id.toString() === id);

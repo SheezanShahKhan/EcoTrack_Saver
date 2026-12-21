@@ -101,4 +101,20 @@ describe('P1-T4 bugfixes', () => {
     const r2 = await request(app).patch(`/api/admin/reports/${rejected._id}/review`).set('Authorization', `Bearer ${adminToken}`).send({ decision: 'approve' });
     assert.equal(r2.status, 400);
   });
+
+  it('f: collector GET /reports/:id does not receive citizen email', async () => {
+    const { user: citizen } = await createAndLoginUser({ role: 'citizen', email: 'secret-citizen@ecotrack.local' });
+    const { user: collector, token: collectorToken } = await createAndLoginUser({ role: 'collector' });
+    const report = await WasteReport.create({
+      citizen: citizen._id, assignedCollector: collector._id, status: 'Assigned', taskStatus: 'Assigned',
+      category: 'Plastic', description: 'PII check',
+      photo: { url: '/uploads/00000000-0000-4000-8000-000000000004.jpg', storage: 'local' },
+      capture: { source: 'gallery-upload', verified: false },
+    });
+
+    const res = await request(app).get(`/api/reports/${report._id}`).set('Authorization', `Bearer ${collectorToken}`);
+    assert.equal(res.status, 200);
+    assert.equal(res.body.report.citizen.email, undefined);
+    assert.equal(res.body.report.citizen.password, undefined);
+  });
 });
