@@ -132,4 +132,17 @@ describe('P1-T4 bugfixes', () => {
     assert.ok(Array.isArray(res.body.reports));
     assert.equal(res.body.reports.length, 200);
   });
+
+  it('h: profile password change requires valid currentPassword', async () => {
+    const { token } = await createAndLoginUser({ role: 'citizen', password: 'OldPassword@1' });
+
+    const rMissing = await request(app).patch('/api/auth/profile').set('Authorization', `Bearer ${token}`).send({ password: 'NewPassword@1' });
+    assert.equal(rMissing.status, 422);
+
+    const rWrong = await request(app).patch('/api/auth/profile').set('Authorization', `Bearer ${token}`).send({ currentPassword: 'WrongPassword', password: 'NewPassword@1' });
+    assert.equal(rWrong.status, 403);
+
+    const rOk = await request(app).patch('/api/auth/profile').set('Authorization', `Bearer ${token}`).send({ currentPassword: 'OldPassword@1', password: 'NewPassword@1' });
+    assert.equal(rOk.status, 200);
+  });
 });

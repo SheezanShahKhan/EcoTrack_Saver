@@ -20,8 +20,14 @@ export const login = asyncHandler(async (req, res) => {
 });
 export const me = (req, res) => res.json({ user: req.user });
 export const updateProfile = asyncHandler(async (req, res) => {
-  for (const k of ['name', 'phone', 'address']) if (req.body[k] !== undefined) req.user[k] = req.body[k];
-  if (req.body.password) { if (req.body.password.length < 8) throw httpError(422, 'Password must be at least 8 characters'); req.user.password = req.body.password; }
+  for (const k of ['name', 'phone', 'address']) if (req.body[k] !== undefined) req.user[k] = str(req.body[k], 200) ?? req.user[k];
+  if (req.body.password) {
+    if (typeof req.body.password !== 'string' || req.body.password.length < 8) throw httpError(422, 'Password must be at least 8 characters');
+    if (typeof req.body.currentPassword !== 'string' || !req.body.currentPassword) throw httpError(422, 'Current password is required');
+    const withPw = await User.findById(req.user.id).select('+password');
+    if (!withPw || !(await withPw.matchPassword(req.body.currentPassword))) throw httpError(403, 'Current password is incorrect');
+    req.user.password = req.body.password;
+  }
   await req.user.save();
   res.json({ user: req.user });
 });
