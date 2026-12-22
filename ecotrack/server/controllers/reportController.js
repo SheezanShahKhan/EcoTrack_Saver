@@ -6,6 +6,7 @@ import { reverseGeocode } from '../services/geocode.js';
 import { notifyAdmins } from '../utils/notify.js';
 import { parseCapture, geoFrom } from '../utils/capture.js';
 import { evaluateCapture, BLOCKING_FLAGS } from '../services/captureService.js';
+import { attachReport } from '../services/incidentService.js';
 
 const populate = [{ path: 'citizen', select: 'name email phone' }, { path: 'assignedCollector', select: 'name phone email' }];
 const collectorPopulate = [{ path: 'citizen', select: 'name phone' }, { path: 'assignedCollector', select: 'name phone' }];
@@ -30,10 +31,17 @@ export const createReport = asyncHandler(async (req, res) => {
     ai: aiMode ? { category: b.aiCategory, confidence: b.aiConfidence ? Number(b.aiConfidence) : undefined, mode: aiMode, userConfirmed: b.aiCategory === b.category } : undefined,
     statusHistory: [{ status: 'Pending', note: 'Complaint submitted', by: req.user.id }],
   });
+  try {
+    await attachReport(report);
+  } catch (err) {
+    console.error('attachReport failed:', err);
+    await WasteReport.updateOne({ _id: report._id }, { $set: { 'triage.notes': ['clustering-failed'] } });
+  }
+  const freshReport = await WasteReport.findById(report._id);
   await notifyAdmins({ type: 'complaint_submitted', title: 'New complaint', message: `${report.complaintId} (${report.category}) needs review`, link: '/admin/complaints' });
   const { notifyUser } = await import('../utils/notify.js');
   await notifyUser(req.user.id, { type: 'complaint_submitted', title: 'Complaint submitted', message: `${report.complaintId} is waiting for review`, link: `/citizen/complaints/${report.id}` });
-  res.status(201).json({ report });
+  res.status(201).json({ report: freshReport || report });
 });
 
 export const myReports = asyncHandler(async (req, res) => {
