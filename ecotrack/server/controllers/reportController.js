@@ -5,16 +5,22 @@ import { classifyImage, aiStatus } from '../services/aiClassifier.js';
 import { reverseGeocode } from '../services/geocode.js';
 import { notifyAdmins } from '../utils/notify.js';
 import { parseCapture, geoFrom } from '../utils/capture.js';
-import { evaluateCapture, BLOCKING_FLAGS } from '../services/captureService.js';
+import { evaluateCapture, consumeToken, BLOCKING_FLAGS } from '../services/captureService.js';
 import { attachReport } from '../services/incidentService.js';
 import { verifyReport } from '../services/completionService.js';
+import { str } from '../utils/sanitize.js';
 
 const populate = [{ path: 'citizen', select: 'name email phone' }, { path: 'assignedCollector', select: 'name phone email' }];
 const collectorPopulate = [{ path: 'citizen', select: 'name phone' }, { path: 'assignedCollector', select: 'name phone' }];
 
 export const createReport = asyncHandler(async (req, res) => {
-  if (!req.file) throw httpError(400, 'A photo is required');
   const b = req.body;
+  const clientRequestId = str(b.clientRequestId, 64);
+  if (clientRequestId) {
+    const existing = await WasteReport.findOne({ citizen: req.user.id, clientRequestId });
+    if (existing) return res.status(200).json({ report: existing, replayed: true });
+  }
+  if (!req.file) throw httpError(400, 'A photo is required');
   if (!CATEGORIES.includes(b.category)) throw httpError(422, 'Choose a valid waste category');
   if (!b.description?.trim()) throw httpError(422, 'Description is required');
   const capture = parseCapture(b);
@@ -22,13 +28,23 @@ export const createReport = asyncHandler(async (req, res) => {
     const g = await reverseGeocode(capture.lat, capture.lng);
     capture.address = g.address || ''; capture.area = capture.area || g.area || '';
   }
-  const { flags } = await evaluateCapture({ userId: req.user.id, role: req.user.role, capture, sha256: req.file.sha256 });
-  capture.flags = flags;
-  capture.verified = capture.verified && !flags.some((f) => BLOCKING_FLAGS.has(f));
+  const offlineQueued = b.offlineQueued === 'true';
+  const tokRes = await consumeToken({
+    raw: b.captureToken,
+    userId: req.user.id,
+    purpose: 'report',
+    capturedAt: capture.capturedAt,
+    offlineQueued,
+  });
+  const { flags } = await evaluateCapture({ userId: req.user.id, role: req.user.role, capture, sha256: req.file.sha256, offlineQueued });
+  capture.flags = [...new Set([...flags, ...tokRes.flags])];
+  capture.trust = tokRes.trust;
+  if (tokRes.tokenId) capture.tokenId = tokRes.tokenId;
+  capture.verified = capture.verified && !capture.flags.some((f) => BLOCKING_FLAGS.has(f)) && tokRes.attested;
   const photo = { ...(await storeImage(req.file, 'reports')), sha256: req.file.sha256, ...req.file.meta };
   const aiMode = ['live', 'demo'].includes(b.aiMode) ? b.aiMode : undefined;
   const report = await WasteReport.create({
-    citizen: req.user.id, category: b.category, description: b.description, photo, capture, geo: geoFrom(capture),
+    citizen: req.user.id, ...(clientRequestId ? { clientRequestId } : {}), category: b.category, description: b.description, photo, capture, geo: geoFrom(capture),
     ai: aiMode ? { category: b.aiCategory, confidence: b.aiConfidence ? Number(b.aiConfidence) : undefined, mode: aiMode, userConfirmed: b.aiCategory === b.category } : undefined,
     statusHistory: [{ status: 'Pending', note: 'Complaint submitted', by: req.user.id }],
   });

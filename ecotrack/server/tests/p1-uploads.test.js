@@ -128,53 +128,60 @@ describe('P1-T8 imageGuard, safe uploads, capture flags', () => {
   });
 
   it('flags duplicate-image for same user and duplicate-image-other-user for another user', async () => {
-    const { token: t1 } = await createAndLoginUser({ role: 'citizen' });
-    const { token: t2 } = await createAndLoginUser({ role: 'citizen' });
-    const img = await makePngBuffer(40, 40);
+    const prevMode = process.env.CAPTURE_TOKEN_MODE;
+    process.env.CAPTURE_TOKEN_MODE = 'report-only';
+    try {
+      const { token: t1 } = await createAndLoginUser({ role: 'citizen' });
+      const { token: t2 } = await createAndLoginUser({ role: 'citizen' });
+      const img = await makePngBuffer(40, 40);
 
-    const r1 = await request(app)
-      .post('/api/reports')
-      .set('Authorization', `Bearer ${t1}`)
-      .field('category', 'Plastic')
-      .field('description', 'First')
-      .field('captureSource', 'live-camera')
-      .field('capturedAt', new Date().toISOString())
-      .field('lat', '18.4386')
-      .field('lng', '79.1288')
-      .attach('photo', img, { filename: 'a.png', contentType: 'image/png' });
-    assert.equal(r1.status, 201);
-    createdFiles.push(path.join(UPLOADS_DIR, r1.body.report.photo.publicId));
-    assert.equal(r1.body.report.capture.verified, true);
+      const r1 = await request(app)
+        .post('/api/reports')
+        .set('Authorization', `Bearer ${t1}`)
+        .field('category', 'Plastic')
+        .field('description', 'First')
+        .field('captureSource', 'live-camera')
+        .field('capturedAt', new Date().toISOString())
+        .field('lat', '18.4386')
+        .field('lng', '79.1288')
+        .attach('photo', img, { filename: 'a.png', contentType: 'image/png' });
+      assert.equal(r1.status, 201);
+      createdFiles.push(path.join(UPLOADS_DIR, r1.body.report.photo.publicId));
+      assert.equal(r1.body.report.capture.verified, true);
 
-    const r2 = await request(app)
-      .post('/api/reports')
-      .set('Authorization', `Bearer ${t1}`)
-      .field('category', 'Plastic')
-      .field('description', 'Dup same user')
-      .field('captureSource', 'live-camera')
-      .field('capturedAt', new Date().toISOString())
-      .field('lat', '18.4386')
-      .field('lng', '79.1288')
-      .attach('photo', img, { filename: 'b.png', contentType: 'image/png' });
-    assert.equal(r2.status, 201);
-    createdFiles.push(path.join(UPLOADS_DIR, r2.body.report.photo.publicId));
-    assert.ok(r2.body.report.capture.flags.includes('duplicate-image'));
-    assert.equal(r2.body.report.capture.verified, false);
+      const r2 = await request(app)
+        .post('/api/reports')
+        .set('Authorization', `Bearer ${t1}`)
+        .field('category', 'Plastic')
+        .field('description', 'Dup same user')
+        .field('captureSource', 'live-camera')
+        .field('capturedAt', new Date().toISOString())
+        .field('lat', '18.4386')
+        .field('lng', '79.1288')
+        .attach('photo', img, { filename: 'b.png', contentType: 'image/png' });
+      assert.equal(r2.status, 201);
+      createdFiles.push(path.join(UPLOADS_DIR, r2.body.report.photo.publicId));
+      assert.ok(r2.body.report.capture.flags.includes('duplicate-image'));
+      assert.equal(r2.body.report.capture.verified, false);
 
-    const r3 = await request(app)
-      .post('/api/reports')
-      .set('Authorization', `Bearer ${t2}`)
-      .field('category', 'Plastic')
-      .field('description', 'Dup other user')
-      .field('captureSource', 'live-camera')
-      .field('capturedAt', new Date().toISOString())
-      .field('lat', '18.4386')
-      .field('lng', '79.1288')
-      .attach('photo', img, { filename: 'c.png', contentType: 'image/png' });
-    assert.equal(r3.status, 201);
-    createdFiles.push(path.join(UPLOADS_DIR, r3.body.report.photo.publicId));
-    assert.ok(r3.body.report.capture.flags.includes('duplicate-image-other-user'));
-    assert.equal(r3.body.report.capture.verified, false);
+      const r3 = await request(app)
+        .post('/api/reports')
+        .set('Authorization', `Bearer ${t2}`)
+        .field('category', 'Plastic')
+        .field('description', 'Dup other user')
+        .field('captureSource', 'live-camera')
+        .field('capturedAt', new Date().toISOString())
+        .field('lat', '18.4386')
+        .field('lng', '79.1288')
+        .attach('photo', img, { filename: 'c.png', contentType: 'image/png' });
+      assert.equal(r3.status, 201);
+      createdFiles.push(path.join(UPLOADS_DIR, r3.body.report.photo.publicId));
+      assert.ok(r3.body.report.capture.flags.includes('duplicate-image-other-user'));
+      assert.equal(r3.body.report.capture.verified, false);
+    } finally {
+      if (prevMode === undefined) delete process.env.CAPTURE_TOKEN_MODE;
+      else process.env.CAPTURE_TOKEN_MODE = prevMode;
+    }
   });
 
   it('blocks traversal and non-UUID files under /uploads with 404', async () => {

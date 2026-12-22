@@ -17,6 +17,8 @@ export const captureSchema = new mongoose.Schema({
   locationPermission: { type: String, enum: ['granted', 'denied', 'unavailable'], default: 'unavailable' },
   verified: { type: Boolean, default: false }, // live camera AND gps present
   flags: { type: [String], default: [] },
+  trust: { type: String, enum: ['attested', 'unattested', 'offline-queued'], default: 'unattested' },
+  tokenId: { type: mongoose.Schema.Types.ObjectId, ref: 'CaptureToken' },
 }, { _id: false });
 
 const schema = new mongoose.Schema({
@@ -43,6 +45,7 @@ const schema = new mongoose.Schema({
     geofence: { checked: Boolean, passed: Boolean, distanceM: Number, radiusM: Number, reason: String },
   },
   incident: { type: mongoose.Schema.Types.ObjectId, ref: 'Incident', index: true },
+  clientRequestId: { type: String, maxlength: 64 },
   reopenCount: { type: Number, default: 0 },
   triage: { rule: String, autoApproved: Boolean, notes: { type: [String], default: undefined } },
   verification: { dueAt: Date, resolution: { type: String, enum: ['confirmed', 'auto-closed', 'reopened'] }, resolvedAt: Date },
@@ -57,6 +60,7 @@ schema.index({ status: 1, createdAt: -1, _id: -1 });
 schema.index({ 'photo.sha256': 1 }, { sparse: true });
 schema.index({ assignedCollector: 1, taskStatus: 1, updatedAt: -1 });
 schema.index({ status: 1, 'verification.dueAt': 1 }, { partialFilterExpression: { status: 'Pending Verification' } });
+schema.index({ citizen: 1, clientRequestId: 1 }, { unique: true, partialFilterExpression: { clientRequestId: { $type: 'string' } } });
 schema.pre('validate', function () {
   if (!this.complaintId) this.complaintId = `ECO-${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
 });

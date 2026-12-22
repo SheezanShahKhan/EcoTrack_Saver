@@ -6,7 +6,7 @@ import { httpError } from '../utils/helpers.js';
 import { parseCapture } from '../utils/capture.js';
 import { haversineMeters } from '../utils/geo.js';
 import { storeImage } from './storage.js';
-import { evaluateCapture, BLOCKING_FLAGS } from './captureService.js';
+import { evaluateCapture, consumeToken, BLOCKING_FLAGS } from './captureService.js';
 import { transitionIncident, syncReports, bumpPriority, computePriorityScore } from './workflow.js';
 import { notifyUser, notifyAdmins } from '../utils/notify.js';
 import { emitTo, emitIncidentUpdate, emitQueueUpdate } from './socket.js';
@@ -93,10 +93,22 @@ export async function complete({ collector, reportId, incidentId, file, body = {
     geofence = { checked: true, passed: true, distanceM: Math.round(d), radiusM: Math.round(radius) };
   }
 
-  const { flags } = await evaluateCapture({ userId: collector.id, role: 'collector', capture: parsed, sha256: file.sha256, now });
+  const offlineQueued = body.offlineQueued === 'true';
+  const tokRes = await consumeToken({
+    raw: body.captureToken,
+    userId: collector.id,
+    purpose: 'completion',
+    targetId: report?._id || inc.reports?.[0],
+    capturedAt: parsed.capturedAt,
+    offlineQueued,
+    now,
+  });
+  const { flags } = await evaluateCapture({ userId: collector.id, role: 'collector', capture: parsed, sha256: file.sha256, now, offlineQueued });
   if (!geofence.checked) flags.push('geofence-skipped');
-  parsed.flags = flags;
-  parsed.verified = parsed.verified && !flags.some((f) => BLOCKING_FLAGS.has(f));
+  parsed.flags = [...new Set([...flags, ...tokRes.flags])];
+  parsed.trust = tokRes.trust;
+  if (tokRes.tokenId) parsed.tokenId = tokRes.tokenId;
+  parsed.verified = parsed.verified && !parsed.flags.some((f) => BLOCKING_FLAGS.has(f)) && tokRes.attested;
 
   const photo = { ...(await storeImage(file, 'completion')), sha256: file.sha256, ...file.meta };
   const dueAt = new Date(now.getTime() + env.VERIFY_WINDOW_HOURS * 3600000);

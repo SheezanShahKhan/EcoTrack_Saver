@@ -5,6 +5,7 @@ import imageGuard from '../middleware/imageGuard.js';
 import rateLimits from '../middleware/rateLimits.js';
 import * as incidents from '../controllers/incidentController.js';
 import * as collector from '../controllers/collectorController.js';
+import * as capture from '../controllers/captureController.js';
 
 const r = Router();
 
@@ -19,5 +20,7 @@ r.get('/collector/route.gpx', authorize('collector'), collector.routeGpx);
 r.post('/collector/incidents/:id/complete', authorize('collector'), rateLimits.completion, upload.single('photo'), imageGuard, collector.completeIncident);
 r.get('/collector/pickups', authorize('collector'), collector.listPickups);
 r.patch('/collector/pickups/:id/complete', authorize('collector'), collector.completePickup);
+
+r.post('/capture/token', authorize('citizen', 'collector'), rateLimits.captureToken, capture.createCaptureToken);
 
 export default r;
