@@ -41,6 +41,7 @@ r.post('/ai/classify', authorize('citizen'), rateLimits.ai, upload.single('image
 r.post('/reports', authorize('citizen'), rateLimits.upload, upload.single('photo'), imageGuard, reports.createReport);
 r.get('/reports/mine', authorize('citizen'), reports.myReports);
 r.get('/reports/:id', reports.getReport); // role-checked inside
+r.post('/reports/:id/verify', authorize('citizen'), rateLimits.upload, upload.single('photo'), imageGuard, (req, res, next) => (req.body?.action === 'reopen' ? rateLimits.reopen(req, res, next) : next()), reports.verify);
 r.post('/pickups', authorize('citizen'), [body('wasteType').notEmpty(), body('address').trim().notEmpty().withMessage('Address is required'), validate], misc.createPickup);
 r.get('/pickups/mine', authorize('citizen'), misc.myPickups);
 

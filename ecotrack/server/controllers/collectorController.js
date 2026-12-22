@@ -8,6 +8,7 @@ import { notifyUser, notifyAdmins } from '../utils/notify.js';
 import { emitTo } from '../services/socket.js';
 import { collectorUpdateStatus } from '../services/workflow.js';
 import { getCollectorQueue, buildRoute, buildGpx } from '../services/queueService.js';
+import * as completionService from '../services/completionService.js';
 import { isValidLatLng } from '../utils/geo.js';
 import { num } from '../utils/sanitize.js';
 import { env } from '../config/env.js';
@@ -33,23 +34,23 @@ export const updateTaskStatus = asyncHandler(async (req, res) => {
 });
 
 export const completeTask = asyncHandler(async (req, res) => {
-  const r = await own(req);
-  if (r.taskStatus !== 'In Progress') throw httpError(400, 'Start the collection before uploading proof');
-  if (!req.file) throw httpError(400, 'A proof photo is required');
-  const capture = parseCapture(req.body);
-  const { flags } = await evaluateCapture({ userId: req.user.id, role: req.user.role, capture, sha256: req.file.sha256 });
-  capture.flags = flags;
-  capture.verified = capture.verified && !flags.some((f) => BLOCKING_FLAGS.has(f));
-  const photo = { ...(await storeImage(req.file, 'completion')), sha256: req.file.sha256, ...req.file.meta };
-  r.completion = { photo, capture, notes: req.body.notes, completedAt: new Date() };
-  r.status = 'Completed'; r.taskStatus = 'Completed';
-  r.statusHistory.push({ status: 'Completed', note: capture.verified ? 'Proof uploaded (live camera + GPS)' : 'Proof uploaded (unverified capture)', by: req.user.id });
-  await r.save();
-  await Collector.findOneAndUpdate({ user: req.user.id }, { $inc: { completedCount: 1 } });
-  await notifyUser(r.citizen, { type: 'collection_completed', title: 'Collection completed', message: `${r.complaintId} has been collected`, link: `/citizen/complaints/${r.id}` });
-  await notifyAdmins({ type: 'collection_completed', title: 'Collection completed', message: `${r.complaintId} finished by ${req.user.name}`, link: '/admin/complaints' });
-  emitTo('role:admin', 'report:update', { id: r.id });
-  res.json({ task: r });
+  const { task, replayed } = await completionService.complete({
+    collector: req.user,
+    reportId: req.params.id,
+    file: req.file,
+    body: req.body,
+  });
+  res.json({ task, ...(replayed ? { replayed: true } : {}) });
+});
+
+export const completeIncident = asyncHandler(async (req, res) => {
+  const { incident, task, replayed } = await completionService.complete({
+    collector: req.user,
+    incidentId: req.params.id,
+    file: req.file,
+    body: req.body,
+  });
+  res.json({ incident, task, ...(replayed ? { replayed: true } : {}) });
 });
 
 function parseOptionalLatLng(query) {

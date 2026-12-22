@@ -7,6 +7,7 @@ import { notifyAdmins } from '../utils/notify.js';
 import { parseCapture, geoFrom } from '../utils/capture.js';
 import { evaluateCapture, BLOCKING_FLAGS } from '../services/captureService.js';
 import { attachReport } from '../services/incidentService.js';
+import { verifyReport } from '../services/completionService.js';
 
 const populate = [{ path: 'citizen', select: 'name email phone' }, { path: 'assignedCollector', select: 'name phone email' }];
 const collectorPopulate = [{ path: 'citizen', select: 'name phone' }, { path: 'assignedCollector', select: 'name phone' }];
@@ -71,3 +72,14 @@ export const geoReverse = asyncHandler(async (req, res) => {
 });
 
 export const aiInfo = (req, res) => res.json(aiStatus());
+
+export const verify = asyncHandler(async (req, res) => {
+  const report = await verifyReport({
+    reportId: req.params.id,
+    citizenId: req.user.id,
+    action: req.body.action,
+    reason: req.body.reason,
+    file: req.file,
+  });
+  res.json({ report });
+});

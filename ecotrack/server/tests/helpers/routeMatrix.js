@@ -18,6 +18,7 @@ export const ROUTE_MATRIX = [
   { method: 'POST', path: '/reports', policy: ['citizen'] },
   { method: 'GET', path: '/reports/mine', policy: ['citizen'] },
   { method: 'GET', path: '/reports/:id', policy: 'A' },
+  { method: 'POST', path: '/reports/:id/verify', policy: ['citizen'] },
   { method: 'POST', path: '/pickups', policy: ['citizen'] },
   { method: 'GET', path: '/pickups/mine', policy: ['citizen'] },
   { method: 'GET', path: '/collector/tasks', policy: ['collector'] },
@@ -48,4 +49,5 @@ export const ROUTE_MATRIX = [
   { method: 'GET', path: '/collector/queue', policy: ['collector'] },
   { method: 'GET', path: '/collector/route', policy: ['collector'] },
   { method: 'GET', path: '/collector/route.gpx', policy: ['collector'] },
+  { method: 'POST', path: '/collector/incidents/:id/complete', policy: ['collector'] },
 ];
