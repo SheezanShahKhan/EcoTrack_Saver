@@ -10,7 +10,7 @@ export default function MyComplaints() {
   return (
     <div className="page">
       <PageHeader title="My complaints" subtitle="Select a complaint to track it step by step.">
-        <select className="input w-auto" value={f} onChange={(e) => setF(e.target.value)} aria-label="Filter by status"><option value="">All statuses</option>{['Pending', 'Under Review', 'Approved', 'Assigned', 'In Progress', 'Completed', 'Rejected'].map((s) => <option key={s}>{s}</option>)}</select>
+        <select className="input w-auto" value={f} onChange={(e) => setF(e.target.value)} aria-label="Filter by status"><option value="">All statuses</option>{['Pending', 'Under Review', 'Approved', 'Assigned', 'In Progress', 'Pending Verification', 'Reopened', 'Completed', 'Rejected'].map((s) => <option key={s}>{s}</option>)}</select>
         <Link to="/citizen/report" className="btn-primary">New report</Link></PageHeader>
       {!list.length ? <Empty title="Nothing here" hint={f ? 'No complaints match this status.' : 'Your submitted complaints will appear here.'} action={!f && { to: '/citizen/report', label: 'Report waste' }} /> : (
         <div className="grid gap-3 md:grid-cols-2">{list.map((r) => (
