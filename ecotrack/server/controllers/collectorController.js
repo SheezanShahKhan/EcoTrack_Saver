@@ -7,6 +7,10 @@ import { evaluateCapture, BLOCKING_FLAGS } from '../services/captureService.js';
 import { notifyUser, notifyAdmins } from '../utils/notify.js';
 import { emitTo } from '../services/socket.js';
 import { collectorUpdateStatus } from '../services/workflow.js';
+import { getCollectorQueue, buildRoute, buildGpx } from '../services/queueService.js';
+import { isValidLatLng } from '../utils/geo.js';
+import { num } from '../utils/sanitize.js';
+import { env } from '../config/env.js';
 
 const pop = { path: 'citizen', select: 'name phone' };
 
@@ -46,4 +50,48 @@ export const completeTask = asyncHandler(async (req, res) => {
   await notifyAdmins({ type: 'collection_completed', title: 'Collection completed', message: `${r.complaintId} finished by ${req.user.name}`, link: '/admin/complaints' });
   emitTo('role:admin', 'report:update', { id: r.id });
   res.json({ task: r });
+});
+
+function parseOptionalLatLng(query) {
+  const hasLat = query.lat !== undefined && query.lat !== '';
+  const hasLng = query.lng !== undefined && query.lng !== '';
+  if (!hasLat && !hasLng) return { lat: null, lng: null };
+  if (hasLat !== hasLng) throw httpError(422, 'Both lat and lng are required together');
+  const lat = num(query.lat), lng = num(query.lng);
+  if (!isValidLatLng(lat, lng)) throw httpError(422, 'Invalid lat or lng');
+  return { lat, lng };
+}
+
+function parseRouteParams(query) {
+  const lat = num(query.lat), lng = num(query.lng);
+  if (!isValidLatLng(lat, lng)) throw httpError(422, 'Valid lat and lng are required');
+  let max = env.ROUTE_MAX_STOPS;
+  if (query.max !== undefined && query.max !== '') {
+    const m = Number(query.max);
+    if (!Number.isInteger(m) || m < 1 || m > env.ROUTE_MAX_STOPS) {
+      throw httpError(422, `max must be an integer between 1 and ${env.ROUTE_MAX_STOPS}`);
+    }
+    max = m;
+  }
+  return { lat, lng, max };
+}
+
+export const queue = asyncHandler(async (req, res) => {
+  const { lat, lng } = parseOptionalLatLng(req.query);
+  res.json(await getCollectorQueue({ collectorId: req.user.id, lat, lng }));
+});
+
+export const route = asyncHandler(async (req, res) => {
+  const { lat, lng, max } = parseRouteParams(req.query);
+  res.json(await buildRoute({ collectorId: req.user.id, lat, lng, max }));
+});
+
+export const routeGpx = asyncHandler(async (req, res) => {
+  const { lat, lng, max } = parseRouteParams(req.query);
+  const r = await buildRoute({ collectorId: req.user.id, lat, lng, max });
+  res.set({
+    'Content-Type': 'application/gpx+xml; charset=utf-8',
+    'Content-Disposition': 'attachment; filename="ecotrack-route.gpx"',
+  });
+  res.send(buildGpx(r));
 });

@@ -45,4 +45,7 @@ export const ROUTE_MATRIX = [
   { method: 'GET', path: '/admin/incidents/:id', policy: ['admin'] },
   { method: 'PATCH', path: '/admin/incidents/:id/review', policy: ['admin'] },
   { method: 'PATCH', path: '/admin/incidents/:id/assign', policy: ['admin'] },
+  { method: 'GET', path: '/collector/queue', policy: ['collector'] },
+  { method: 'GET', path: '/collector/route', policy: ['collector'] },
+  { method: 'GET', path: '/collector/route.gpx', policy: ['collector'] },
 ];
