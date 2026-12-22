@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import toast from 'react-hot-toast';
 import useFetch from '../../hooks/useFetch';
+import useCursorList from '../../hooks/useCursorList';
 import { useRealtime } from '../../context/NotificationContext';
 import api, { errMsg } from '../../services/api';
 import { Spinner, ErrorBox, Empty, PageHeader, Badge, Modal } from '../../components/ui';
@@ -13,7 +14,7 @@ export default function Incidents() {
   if (status) params.status = status;
   if (slaState) params.slaState = slaState;
 
-  const { data, loading, error, reload } = useFetch('/admin/incidents', params);
+  const { items: incidents, loading, loadingMore, error, hasMore, loadMore, reload } = useCursorList('/admin/incidents', params, 'incidents');
   const { data: colData } = useFetch('/admin/collectors');
   const { socket } = useRealtime();
   const [selected, setSelected] = useState(null);
@@ -46,7 +47,6 @@ export default function Incidents() {
   if (loading) return <Spinner />;
   if (error) return <ErrorBox message={error} onRetry={reload} />;
 
-  const incidents = data?.incidents || [];
   const collectors = colData?.collectors || [];
 
   return (
@@ -68,7 +68,7 @@ export default function Incidents() {
 
       {!incidents.length ? (
         <Empty title="No incidents found" hint="Try adjusting the status or SLA filter." />
-      ) : (
+      ) : (<>
         <div className="grid gap-3 md:grid-cols-2">
           {incidents.map((inc) => (
             <div key={inc._id} className="card flex flex-col gap-3 p-4">
@@ -95,7 +95,8 @@ export default function Incidents() {
             </div>
           ))}
         </div>
-      )}
+        {hasMore && <div className="mt-4 flex justify-center"><button className="btn-ghost" disabled={loadingMore} onClick={loadMore}>{loadingMore ? 'Loading…' : 'Load more'}</button></div>}
+      </>)}
 
       <Modal open={!!selected} onClose={() => setSelected(null)} title={selected ? `Manage ${selected.code}` : ''}>
         {selected && (

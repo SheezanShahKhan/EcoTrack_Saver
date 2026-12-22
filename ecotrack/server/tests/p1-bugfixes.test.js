@@ -129,7 +129,7 @@ describe('P1-T4 bugfixes', () => {
     }));
     await WasteReport.insertMany(docs);
 
-    const res = await request(app).get('/api/reports/mine').set('Authorization', `Bearer ${citizenToken}`);
+    const res = await request(app).get('/api/reports/mine?limit=200').set('Authorization', `Bearer ${citizenToken}`);
     assert.equal(res.status, 200);
     assert.ok(Array.isArray(res.body.reports));
     assert.equal(res.body.reports.length, 200);

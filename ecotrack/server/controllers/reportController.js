@@ -1,4 +1,4 @@
-import WasteReport, { CATEGORIES } from '../models/WasteReport.js';
+import WasteReport, { CATEGORIES, STATUSES } from '../models/WasteReport.js';
 import { asyncHandler, httpError } from '../utils/helpers.js';
 import { storeImage } from '../services/storage.js';
 import { classifyImage, aiStatus } from '../services/aiClassifier.js';
@@ -8,7 +8,8 @@ import { parseCapture, geoFrom } from '../utils/capture.js';
 import { evaluateCapture, consumeToken, BLOCKING_FLAGS } from '../services/captureService.js';
 import { attachReport } from '../services/incidentService.js';
 import { verifyReport } from '../services/completionService.js';
-import { str } from '../utils/sanitize.js';
+import { str, oneOf } from '../utils/sanitize.js';
+import { parseLimit, decodeCursor, cursorFilter, nextCursor } from '../utils/pagination.js';
 
 const populate = [{ path: 'citizen', select: 'name email phone' }, { path: 'assignedCollector', select: 'name phone email' }];
 const collectorPopulate = [{ path: 'citizen', select: 'name phone' }, { path: 'assignedCollector', select: 'name phone' }];
@@ -62,8 +63,16 @@ export const createReport = asyncHandler(async (req, res) => {
 });
 
 export const myReports = asyncHandler(async (req, res) => {
-  const reports = await WasteReport.find({ citizen: req.user.id }).sort('-createdAt').limit(200).populate(collectorPopulate);
-  res.json({ reports });
+  const limit = parseLimit(req.query.limit);
+  const cur = decodeCursor(req.query.cursor, 'reports:mine');
+  const q = { citizen: req.user.id };
+  const status = oneOf(req.query.status, STATUSES);
+  if (status) q.status = status;
+  const cf = cursorFilter(cur);
+  if (cf) Object.assign(q, cf);
+  const docs = await WasteReport.find(q).sort({ createdAt: -1, _id: -1 }).limit(limit + 1).populate(collectorPopulate);
+  const { items, nextCursor: nc } = nextCursor(docs, limit, 'reports:mine');
+  res.json({ reports: items, nextCursor: nc });
 });
 
 export const getReport = asyncHandler(async (req, res) => {

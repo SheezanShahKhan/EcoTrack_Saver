@@ -3,6 +3,7 @@ import WasteReport, { CATEGORIES, PRIORITIES } from '../models/WasteReport.js';
 import { env } from '../config/env.js';
 import { asyncHandler, httpError } from '../utils/helpers.js';
 import { str, oid, oneOf, csvIn, escapeRegex } from '../utils/sanitize.js';
+import { parseLimit, decodeCursor, cursorFilter, nextCursor } from '../utils/pagination.js';
 import * as workflow from '../services/workflow.js';
 
 export function computeSlaState(sla, now = new Date()) {
@@ -51,19 +52,24 @@ export const listIncidents = asyncHandler(async (req, res) => {
     if (!slaState) throw httpError(422, 'Invalid slaState filter');
   }
 
-  const limit = Math.min(Math.max(1, Number.parseInt(req.query.limit, 10) || 100), 200);
+  const limit = parseLimit(req.query.limit);
+  const cur = decodeCursor(req.query.cursor, 'admin:incidents');
+  const cf = cursorFilter(cur);
+  if (cf) Object.assign(q, cf);
+
   const docs = await Incident.find(q)
-    .sort({ priorityScore: -1, createdAt: -1 })
-    .limit(limit)
+    .sort({ createdAt: -1, _id: -1 })
+    .limit(limit + 1)
     .populate('assignedCollector', 'name phone')
     .lean();
 
+  const { items, nextCursor: nc } = nextCursor(docs, limit, 'admin:incidents');
   const now = new Date();
-  let incidents = docs.map((d) => toIncidentView(d, now));
+  let incidents = items.map((d) => toIncidentView(d, now));
   if (slaState) {
     incidents = incidents.filter((i) => i.sla?.state === slaState);
   }
-  res.json({ incidents, nextCursor: null });
+  res.json({ incidents, nextCursor: nc });
 });
 
 export const getIncident = asyncHandler(async (req, res) => {

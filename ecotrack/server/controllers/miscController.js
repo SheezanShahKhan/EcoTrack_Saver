@@ -4,13 +4,20 @@ import User from '../models/User.js';
 import WasteReport from '../models/WasteReport.js';
 import { asyncHandler, httpError } from '../utils/helpers.js';
 import { notifyAdmins } from '../utils/notify.js';
+import { parseLimit, decodeCursor, cursorFilter, nextCursor } from '../utils/pagination.js';
 
 export const listNotifications = asyncHandler(async (req, res) => {
-  const [items, unread] = await Promise.all([
-    Notification.find({ user: req.user.id }).sort('-createdAt').limit(100),
+  const limit = parseLimit(req.query.limit);
+  const cur = decodeCursor(req.query.cursor, 'notifications');
+  const q = { user: req.user.id };
+  const cf = cursorFilter(cur);
+  if (cf) Object.assign(q, cf);
+  const [docs, unread] = await Promise.all([
+    Notification.find(q).sort({ createdAt: -1, _id: -1 }).limit(limit + 1),
     Notification.countDocuments({ user: req.user.id, read: false }),
   ]);
-  res.json({ notifications: items, unread });
+  const { items, nextCursor: nc } = nextCursor(docs, limit, 'notifications');
+  res.json({ notifications: items, unread, nextCursor: nc });
 });
 export const readAll = asyncHandler(async (req, res) => { await Notification.updateMany({ user: req.user.id, read: false }, { read: true }); res.json({ ok: true }); });
 export const readOne = asyncHandler(async (req, res) => {

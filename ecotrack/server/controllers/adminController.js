@@ -5,6 +5,7 @@ import PickupRequest from '../models/PickupRequest.js';
 import SmartBin from '../models/SmartBin.js';
 import { asyncHandler, httpError } from '../utils/helpers.js';
 import { str, oid, oneOf, csvIn, escapeRegex } from '../utils/sanitize.js';
+import { parseLimit, decodeCursor, cursorFilter, nextCursor } from '../utils/pagination.js';
 import { notifyUser } from '../utils/notify.js';
 import * as workflow from '../services/workflow.js';
 import { cloudinaryConfigured } from '../services/storage.js';
@@ -49,6 +50,8 @@ export const createCollector = asyncHandler(async (req, res) => {
 });
 
 export const listReports = asyncHandler(async (req, res) => {
+  const limit = parseLimit(req.query.limit);
+  const cur = decodeCursor(req.query.cursor, 'admin:reports');
   const q = {};
   const status = csvIn(req.query.status, STATUSES);
   const category = csvIn(req.query.category, CATEGORIES);
@@ -59,9 +62,12 @@ export const listReports = asyncHandler(async (req, res) => {
   if (req.query.unassigned === 'true') q.assignedCollector = null;
   const search = str(req.query.q, 40);
   if (search) q.complaintId = new RegExp(escapeRegex(search), 'i');
-  const reports = await WasteReport.find(q).sort('-createdAt').limit(200)
+  const cf = cursorFilter(cur);
+  if (cf) Object.assign(q, cf);
+  const docs = await WasteReport.find(q).sort({ createdAt: -1, _id: -1 }).limit(limit + 1)
     .populate('citizen', 'name email phone').populate('assignedCollector', 'name phone');
-  res.json({ reports });
+  const { items, nextCursor: nc } = nextCursor(docs, limit, 'admin:reports');
+  res.json({ reports: items, nextCursor: nc });
 });
 
 export const reviewReport = asyncHandler(async (req, res) => {

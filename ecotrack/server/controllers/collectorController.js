@@ -12,15 +12,22 @@ import { getCollectorQueue, buildRoute, buildGpx } from '../services/queueServic
 import * as completionService from '../services/completionService.js';
 import { isValidLatLng } from '../utils/geo.js';
 import { num, str, oneOf } from '../utils/sanitize.js';
+import { parseLimit, decodeCursor, cursorFilter, nextCursor } from '../utils/pagination.js';
 import { env } from '../config/env.js';
 
 const pop = { path: 'citizen', select: 'name phone' };
 
 export const myTasks = asyncHandler(async (req, res) => {
+  const limit = parseLimit(req.query.limit);
+  const cur = decodeCursor(req.query.cursor, 'collector:tasks');
   const completed = req.query.scope === 'completed';
-  const tasks = await WasteReport.find({ assignedCollector: req.user.id, taskStatus: completed ? 'Completed' : { $ne: 'Completed' } })
-    .sort(completed ? '-completion.completedAt' : '-updatedAt').limit(200).populate(pop);
-  res.json({ tasks });
+  const q = { assignedCollector: req.user.id, taskStatus: completed ? 'Completed' : { $ne: 'Completed' } };
+  const cf = cursorFilter(cur);
+  if (cf) Object.assign(q, cf);
+  const docs = await WasteReport.find(q)
+    .sort({ createdAt: -1, _id: -1 }).limit(limit + 1).populate(pop);
+  const { items, nextCursor: nc } = nextCursor(docs, limit, 'collector:tasks');
+  res.json({ tasks: items, nextCursor: nc });
 });
 
 const own = async (req) => {
