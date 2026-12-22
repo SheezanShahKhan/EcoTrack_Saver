@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import crypto from 'crypto';
 
 export const CATEGORIES = ['Plastic', 'Paper', 'Metal', 'Glass', 'Organic', 'E-waste', 'Mixed Waste'];
-export const STATUSES = ['Pending', 'Under Review', 'Approved', 'Assigned', 'In Progress', 'Completed', 'Rejected'];
+export const STATUSES = ['Pending', 'Under Review', 'Approved', 'Assigned', 'In Progress', 'Completed', 'Rejected', 'Pending Verification', 'Reopened'];
 export const PRIORITIES = ['Low', 'Medium', 'High'];
 
 export const photoSchema = new mongoose.Schema({
@@ -39,7 +39,14 @@ const schema = new mongoose.Schema({
   rejectionReason: String,
   completion: {
     photo: photoSchema, capture: captureSchema, notes: String, completedAt: Date,
+    by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, clientRequestId: String,
+    geofence: { checked: Boolean, passed: Boolean, distanceM: Number, radiusM: Number, reason: String },
   },
+  incident: { type: mongoose.Schema.Types.ObjectId, ref: 'Incident', index: true },
+  reopenCount: { type: Number, default: 0 },
+  triage: { rule: String, autoApproved: Boolean, notes: { type: [String], default: undefined } },
+  verification: { dueAt: Date, resolution: { type: String, enum: ['confirmed', 'auto-closed', 'reopened'] }, resolvedAt: Date },
+  completionHistory: { type: [{ photo: photoSchema, capture: captureSchema, notes: String, completedAt: Date, by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, reopenedAt: Date, reopenReason: String, _id: false }], default: undefined },
   statusHistory: [{ status: String, note: String, by: { type: mongoose.Schema.Types.ObjectId, ref: 'User' }, at: { type: Date, default: Date.now }, _id: false }],
 }, { timestamps: true }); // createdAt = server submission time
 
@@ -49,6 +56,7 @@ schema.index({ citizen: 1, createdAt: -1, _id: -1 });
 schema.index({ status: 1, createdAt: -1, _id: -1 });
 schema.index({ 'photo.sha256': 1 }, { sparse: true });
 schema.index({ assignedCollector: 1, taskStatus: 1, updatedAt: -1 });
+schema.index({ status: 1, 'verification.dueAt': 1 }, { partialFilterExpression: { status: 'Pending Verification' } });
 schema.pre('validate', function () {
   if (!this.complaintId) this.complaintId = `ECO-${Date.now().toString(36).toUpperCase()}${crypto.randomBytes(2).toString('hex').toUpperCase()}`;
 });

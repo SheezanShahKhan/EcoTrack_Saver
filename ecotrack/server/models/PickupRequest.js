@@ -8,5 +8,9 @@ const schema = new mongoose.Schema({
   status: { type: String, enum: ['Pending', 'Approved', 'Scheduled', 'Completed', 'Cancelled'], default: 'Pending', index: true },
   assignedCollector: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
   scheduledDate: Date,
+  completedAt: Date,
+  completedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
+  completionNotes: { type: String, trim: true, maxlength: 500 },
 }, { timestamps: true });
+schema.index({ assignedCollector: 1, status: 1 });
 export default mongoose.model('PickupRequest', schema);
