@@ -53,4 +53,7 @@ export const ROUTE_MATRIX = [
   { method: 'GET', path: '/collector/pickups', policy: ['collector'] },
   { method: 'PATCH', path: '/collector/pickups/:id/complete', policy: ['collector'] },
   { method: 'POST', path: '/capture/token', policy: ['citizen', 'collector'] },
+  { method: 'GET', path: '/map/incidents', policy: ['admin', 'collector'] },
+  { method: 'GET', path: '/map/reports', policy: ['admin'] },
+  { method: 'GET', path: '/map/bins', policy: ['admin', 'collector'] },
 ];

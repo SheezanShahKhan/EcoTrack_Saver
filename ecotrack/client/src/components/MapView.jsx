@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { MapContainer, TileLayer, Marker, Popup, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, Popup, useMap, useMapEvents } from 'react-leaflet';
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { Link } from 'react-router-dom';
@@ -19,14 +19,45 @@ function Fit({ markers }) {
   }, [markers.map((m) => `${m.lat},${m.lng}`).join('|')]); // eslint-disable-line
   return null;
 }
+function normLng(lng) {
+  let x = ((lng + 180) % 360 + 360) % 360 - 180;
+  return x === -180 && lng > 0 ? 180 : x;
+}
+
+function clampLat(lat) {
+  return Math.max(-90, Math.min(90, lat));
+}
+
+function ViewportTracker({ onViewportChange }) {
+  const map = useMapEvents({
+    moveend: () => emit(),
+    zoomend: () => emit(),
+  });
+  function emit() {
+    if (!onViewportChange) return;
+    const b = map.getBounds();
+    const rawW = b.getWest();
+    const rawE = b.getEast();
+    const s = clampLat(b.getSouth());
+    const n = clampLat(b.getNorth());
+    const [w, e] = rawE - rawW >= 360 ? [-180, 180] : [normLng(rawW), normLng(rawE)];
+    onViewportChange({ bbox: [w, s, e, n], zoom: map.getZoom() });
+  }
+  useEffect(() => {
+    emit();
+  }, []); // eslint-disable-line
+  return null;
+}
+
 /** markers: [{id, lat, lng, title, subtitle, color, pulse, link}] */
-export default function MapView({ markers = [], height = 380, directions = true }) {
+export default function MapView({ markers = [], height = 380, directions = true, fit = true, onViewportChange, center = [20.59, 78.96], zoom = 5 }) {
   const valid = markers.filter((m) => Number.isFinite(m.lat) && Number.isFinite(m.lng));
   return (
     <div style={{ height }} className="overflow-hidden rounded-2xl border border-slate-200">
-      <MapContainer center={[20.59, 78.96]} zoom={5} scrollWheelZoom style={{ height: '100%', width: '100%' }}>
+      <MapContainer center={center} zoom={zoom} scrollWheelZoom style={{ height: '100%', width: '100%' }}>
         <TileLayer attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
-        <Fit markers={valid} />
+        {fit && <Fit markers={valid} />}
+        {onViewportChange && <ViewportTracker onViewportChange={onViewportChange} />}
         {valid.map((m) => (
           <Marker key={m.id} position={[m.lat, m.lng]} icon={icon(m.color || '#16A34A', m.pulse)}>
             <Popup>

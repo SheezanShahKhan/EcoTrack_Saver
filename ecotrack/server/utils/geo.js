@@ -1,3 +1,5 @@
+import { httpError } from './helpers.js';
+
 const R_EARTH_M = 6371000;
 const toRad = (deg) => (deg * Math.PI) / 180;
 
@@ -63,4 +65,24 @@ export function orderNearest(origin, stops) {
     cur = next;
   }
   return ordered;
+}
+
+export function parseBbox(raw, maxSpan = 20) {
+  if (typeof raw !== 'string' || !raw.trim()) {
+    throw httpError(422, 'bbox=w,s,e,n is required', 'BBOX_INVALID');
+  }
+  const parts = raw.split(',').map((p) => (p.trim() === '' ? NaN : Number(p)));
+  if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n))) {
+    throw httpError(422, 'bbox must be 4 finite numbers', 'BBOX_INVALID');
+  }
+  const [w, s, e, n] = parts;
+  if (w < -180 || w > 180 || e < -180 || e > 180 || s < -90 || s > 90 || n < -90 || n > 90 || s >= n || w === e) {
+    throw httpError(422, 'Invalid bounding box coordinates', 'BBOX_INVALID');
+  }
+  const latSpan = n - s;
+  const lngSpan = w < e ? e - w : (180 - w) + (e + 180);
+  if (latSpan > maxSpan || lngSpan > maxSpan) {
+    throw httpError(422, `Viewport span exceeds ${maxSpan} degrees`, 'VIEWPORT_TOO_LARGE');
+  }
+  return [w, s, e, n];
 }

@@ -5,6 +5,7 @@ import useCursorList from '../../hooks/useCursorList';
 import { useRealtime } from '../../context/NotificationContext';
 import api, { errMsg } from '../../services/api';
 import { Spinner, ErrorBox, Empty, PageHeader, Badge, Modal } from '../../components/ui';
+import ViewportMap from '../../components/ViewportMap';
 import { fmtDateTime } from '../../utils/format';
 
 export default function Incidents() {
@@ -65,6 +66,8 @@ export default function Incidents() {
           <option value="breached">SLA Breached</option>
         </select>
       </PageHeader>
+
+      <ViewportMap endpoint="/map/incidents" params={params} height={300} />
 
       {!incidents.length ? (
         <Empty title="No incidents found" hint="Try adjusting the status or SLA filter." />

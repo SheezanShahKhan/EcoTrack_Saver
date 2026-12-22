@@ -6,6 +6,7 @@ import rateLimits from '../middleware/rateLimits.js';
 import * as incidents from '../controllers/incidentController.js';
 import * as collector from '../controllers/collectorController.js';
 import * as capture from '../controllers/captureController.js';
+import * as map from '../controllers/mapController.js';
 
 const r = Router();
 
@@ -22,5 +23,9 @@ r.get('/collector/pickups', authorize('collector'), collector.listPickups);
 r.patch('/collector/pickups/:id/complete', authorize('collector'), collector.completePickup);
 
 r.post('/capture/token', authorize('citizen', 'collector'), rateLimits.captureToken, capture.createCaptureToken);
+
+r.get('/map/incidents', authorize('admin', 'collector'), map.mapIncidents);
+r.get('/map/reports', authorize('admin'), map.mapReports);
+r.get('/map/bins', authorize('admin', 'collector'), map.mapBins);
 
 export default r;
