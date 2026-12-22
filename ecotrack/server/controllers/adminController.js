@@ -9,6 +9,7 @@ import { notifyUser } from '../utils/notify.js';
 import * as workflow from '../services/workflow.js';
 import { cloudinaryConfigured } from '../services/storage.js';
 import { aiStatus } from '../services/aiClassifier.js';
+import { getSchedulerStatus } from '../services/scheduler.js';
 import { revokeAllForUser } from '../services/tokenService.js';
 import { disconnectUser } from '../services/socket.js';
 
@@ -155,4 +156,5 @@ export const systemStatus = (req, res) => res.json({
   binSimulator: process.env.SIMULATE_BINS !== 'false',
   geocoder: 'OpenStreetMap Nominatim',
   socket: true,
+  scheduler: getSchedulerStatus(),
 });
