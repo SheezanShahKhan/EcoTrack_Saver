@@ -50,4 +50,6 @@ export const ROUTE_MATRIX = [
   { method: 'GET', path: '/collector/route', policy: ['collector'] },
   { method: 'GET', path: '/collector/route.gpx', policy: ['collector'] },
   { method: 'POST', path: '/collector/incidents/:id/complete', policy: ['collector'] },
+  { method: 'GET', path: '/collector/pickups', policy: ['collector'] },
+  { method: 'PATCH', path: '/collector/pickups/:id/complete', policy: ['collector'] },
 ];

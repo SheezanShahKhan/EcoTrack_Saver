@@ -1,5 +1,6 @@
 import WasteReport from '../models/WasteReport.js';
 import Collector from '../models/Collector.js';
+import PickupRequest from '../models/PickupRequest.js';
 import { asyncHandler, httpError } from '../utils/helpers.js';
 import { storeImage } from '../services/storage.js';
 import { parseCapture } from '../utils/capture.js';
@@ -10,7 +11,7 @@ import { collectorUpdateStatus } from '../services/workflow.js';
 import { getCollectorQueue, buildRoute, buildGpx } from '../services/queueService.js';
 import * as completionService from '../services/completionService.js';
 import { isValidLatLng } from '../utils/geo.js';
-import { num } from '../utils/sanitize.js';
+import { num, str, oneOf } from '../utils/sanitize.js';
 import { env } from '../config/env.js';
 
 const pop = { path: 'citizen', select: 'name phone' };
@@ -95,4 +96,48 @@ export const routeGpx = asyncHandler(async (req, res) => {
     'Content-Disposition': 'attachment; filename="ecotrack-route.gpx"',
   });
   res.send(buildGpx(r));
+});
+
+export const listPickups = asyncHandler(async (req, res) => {
+  let statusFilter = { $in: ['Approved', 'Scheduled'] };
+  if (req.query.status !== undefined) {
+    const s = oneOf(req.query.status, ['Approved', 'Scheduled']);
+    if (!s) throw httpError(422, 'status must be Approved or Scheduled');
+    statusFilter = s;
+  }
+  const pickups = await PickupRequest.find({ assignedCollector: req.user.id, status: statusFilter })
+    .sort('-createdAt')
+    .limit(100)
+    .populate('citizen', 'name phone');
+  res.json({ pickups });
+});
+
+export const completePickup = asyncHandler(async (req, res) => {
+  const notes = str(req.body.notes, 500);
+  const pickup = await PickupRequest.findOneAndUpdate(
+    { _id: req.params.id, assignedCollector: req.user.id, status: 'Scheduled' },
+    {
+      $set: {
+        status: 'Completed',
+        completedAt: new Date(),
+        completedBy: req.user.id,
+        ...(notes !== undefined ? { completionNotes: notes } : {}),
+      },
+    },
+    { new: true },
+  );
+  if (!pickup) {
+    const existing = await PickupRequest.findById(req.params.id).select('assignedCollector status').lean();
+    if (!existing || String(existing.assignedCollector) !== String(req.user.id)) {
+      throw httpError(404, 'Pickup not found or not assigned to you');
+    }
+    throw httpError(409, `Cannot complete a ${existing.status.toLowerCase()} pickup`, 'INVALID_TRANSITION');
+  }
+  await notifyUser(pickup.citizen, {
+    type: 'pickup_update',
+    title: 'Pickup completed',
+    message: `Your ${pickup.wasteType} pickup has been completed`,
+    link: '/citizen/pickups',
+  });
+  res.json({ pickup });
 });

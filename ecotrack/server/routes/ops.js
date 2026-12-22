@@ -17,5 +17,7 @@ r.get('/collector/queue', authorize('collector'), collector.queue);
 r.get('/collector/route', authorize('collector'), collector.route);
 r.get('/collector/route.gpx', authorize('collector'), collector.routeGpx);
 r.post('/collector/incidents/:id/complete', authorize('collector'), rateLimits.completion, upload.single('photo'), imageGuard, collector.completeIncident);
+r.get('/collector/pickups', authorize('collector'), collector.listPickups);
+r.patch('/collector/pickups/:id/complete', authorize('collector'), collector.completePickup);
 
 export default r;

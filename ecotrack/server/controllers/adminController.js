@@ -140,12 +140,17 @@ export const updatePickup = asyncHandler(async (req, res) => {
     if (Number.isNaN(d.getTime())) throw httpError(422, 'Invalid scheduledDate');
     p.scheduledDate = d;
   }
+  let newlyAssignedCollector = null;
   if (collectorId !== undefined) {
     const cid = oid(collectorId);
     if (!cid || !(await User.exists({ _id: cid, role: 'collector' }))) throw httpError(404, 'Collector not found');
+    if (String(p.assignedCollector) !== String(cid)) newlyAssignedCollector = cid;
     p.assignedCollector = cid;
   }
   await p.save();
+  if (newlyAssignedCollector) {
+    await notifyUser(newlyAssignedCollector, { type: 'collector_assigned', title: 'Pickup assigned', message: `Scheduled ${p.wasteType} pickup at ${p.address}`, link: '/collector/pickups' });
+  }
   await notifyUser(p.citizen, { type: 'pickup_update', title: `Pickup ${p.status.toLowerCase()}`, message: p.scheduledDate ? `Scheduled for ${p.scheduledDate.toDateString()}` : 'Your pickup request was updated', link: '/citizen/pickups' });
   res.json({ pickup: p });
 });
