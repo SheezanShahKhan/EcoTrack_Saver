@@ -1,6 +1,7 @@
 export const ROUTE_MATRIX = [
   { method: 'GET', path: '/health', policy: 'P' },
   { method: 'GET', path: '/public/stats', policy: 'P' },
+  { method: 'GET', path: '/public/sla', policy: 'P' },
   { method: 'POST', path: '/auth/register', policy: 'P' },
   { method: 'POST', path: '/auth/login', policy: 'P' },
   { method: 'POST', path: '/auth/refresh', policy: 'P' },

@@ -4,6 +4,7 @@ import DashboardLayout from './layouts/DashboardLayout';
 import Landing from './pages/public/Landing';
 import AboutPage from './pages/public/About';
 import HowItWorksPage from './pages/public/HowItWorksPage';
+import Accountability from './pages/public/Accountability';
 import Auth from './pages/public/Auth';
 import Notifications from './pages/shared/Notifications';
 import Profile from './pages/shared/Profile';
@@ -32,7 +33,7 @@ const Shell = ({ role }) => (<ProtectedRoute roles={[role]}><DashboardLayout /><
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Landing />} /><Route path="/about" element={<AboutPage />} /><Route path="/how-it-works" element={<HowItWorksPage />} />
+      <Route path="/" element={<Landing />} /><Route path="/about" element={<AboutPage />} /><Route path="/how-it-works" element={<HowItWorksPage />} /><Route path="/accountability" element={<Accountability />} />
       <Route path="/login" element={<Auth mode="login" />} /><Route path="/register" element={<Auth mode="register" />} />
       <Route path="/citizen" element={<Shell role="citizen" />}>
         <Route index element={<CitizenDashboard />} /><Route path="report" element={<ReportWaste />} /><Route path="complaints" element={<MyComplaints />} /><Route path="complaints/:id" element={<ComplaintDetail />} />
