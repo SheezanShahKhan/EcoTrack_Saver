@@ -2,12 +2,14 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { MapPin, Navigation, Download } from 'lucide-react';
 import useFetch from '../../hooks/useFetch';
+import { useAuth } from '../../context/AuthContext';
 import { useRealtime } from '../../context/NotificationContext';
 import { API_URL } from '../../services/api';
 import { Spinner, ErrorBox, Empty, PageHeader, Badge } from '../../components/ui';
 import { fmtDateTime } from '../../utils/format';
 
 export default function Queue() {
+  const { user } = useAuth();
   const [coords, setCoords] = useState(null);
   const { socket } = useRealtime();
 
@@ -21,7 +23,7 @@ export default function Queue() {
   }, []);
 
   const params = coords ? { lat: coords.lat, lng: coords.lng } : {};
-  const { data, loading, error, reload } = useFetch('/collector/queue', params);
+  const { data, loading, error, stale, reload } = useFetch('/collector/queue', params, { snapshotKey: user?._id ? `queue:${user._id}` : undefined });
   const { data: routeData } = useFetch(coords ? '/collector/route' : null, params);
 
   useEffect(() => {
@@ -45,6 +47,7 @@ export default function Queue() {
   return (
     <div className="page">
       <PageHeader title="Priority queue" subtitle="Assigned incidents and full smart bins ordered by priority and distance.">
+        {stale && <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-medium text-amber-800">Offline copy from {fmtDateTime(stale)}</span>}
         {routeData?.gpxPath && (
           <a href={`${API_URL}${routeData.gpxPath}`} className="btn-ghost btn-sm" target="_blank" rel="noreferrer">
             <Download className="h-4 w-4" />Export GPX

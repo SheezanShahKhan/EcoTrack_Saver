@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState } from 'react';
 import api, { setAccessToken } from '../services/api';
+import { wipeUser, wipeAll } from '../utils/offlineDb';
 const Ctx = createContext(null);
 export const useAuth = () => useContext(Ctx);
 const cacheUser = (u) => ({ _id: u._id, name: u.name, email: u.email, role: u.role });
@@ -8,7 +9,7 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(() => localStorage.getItem('eco_session') === '1');
   useEffect(() => {
     localStorage.removeItem('eco_token');
-    const onLogout = () => setUser(null);
+    const onLogout = () => { wipeAll(); setUser(null); };
     window.addEventListener('eco:logout', onLogout);
     if (localStorage.getItem('eco_session') === '1') {
       api.post('/auth/refresh')
@@ -43,6 +44,7 @@ export function AuthProvider({ children }) {
     login: (b) => authenticate('/auth/login', b), register: (b) => authenticate('/auth/register', b),
     logout: () => {
       api.post('/auth/logout').catch(() => {});
+      wipeUser(user?._id);
       setAccessToken(null);
       localStorage.removeItem('eco_session');
       localStorage.removeItem('eco_user');
