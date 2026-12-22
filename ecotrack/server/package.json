@@ -9,6 +9,7 @@
     "test": "node scripts/test-runner.js",
     "migrate:p1": "node scripts/migrate-p1.js",
     "migrate:p2": "node scripts/migrate-p2.js",
+    "migrate:p3": "node scripts/migrate-p3.js",
     "qa:geo": "node scripts/qa/explain-geo.js",
     "qa:invariants": "node scripts/qa/check-invariants.js"
   },

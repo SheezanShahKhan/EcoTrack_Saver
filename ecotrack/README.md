@@ -88,3 +88,7 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 4. **Re-encoded evidence photos:** Uploaded images are validated with `sharp`, stripped of EXIF/metadata, and stored as JPEG.
 5. **List endpoint caps:** List endpoints are capped at 200 items.
 6. **Tiered rate limiting:** The blanket `/api/auth` limiter is replaced by per-endpoint rate-limit tiers (`RATE_LIMITED`, HTTP 429).
+
+## Capture Tokens & Field Resilience (P3)
+- `POST /api/capture/token` issues a single-use, time-boxed SHA-256-hashed nonce bound to `user`, `purpose` (`report`|`completion`), and `targetId`.
+- **Honest scope:** A capture token proves server-issued freshness, single use, and binding to the user/purpose/target — it does **not** cryptographically prove the image came from a physical camera.
