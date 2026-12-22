@@ -8,6 +8,7 @@ import { parseCapture, geoFrom } from '../utils/capture.js';
 import { evaluateCapture, consumeToken, BLOCKING_FLAGS } from '../services/captureService.js';
 import { attachReport } from '../services/incidentService.js';
 import { verifyReport } from '../services/completionService.js';
+import { enqueue as enqueueAiJob, getJob as getAiJobById } from '../services/aiJobs.js';
 import { str, oneOf } from '../utils/sanitize.js';
 import { parseLimit, decodeCursor, cursorFilter, nextCursor } from '../utils/pagination.js';
 
@@ -98,6 +99,18 @@ export const geoReverse = asyncHandler(async (req, res) => {
 });
 
 export const aiInfo = (req, res) => res.json(aiStatus());
+
+export const createAiJob = asyncHandler(async (req, res) => {
+  if (!req.file) throw httpError(400, 'Image is required');
+  const job = enqueueAiJob(req.user.id, req.file, { demo: req.body.demo === 'true' });
+  res.status(202).json(job);
+});
+
+export const getAiJob = asyncHandler(async (req, res) => {
+  const job = getAiJobById(req.params.id, req.user.id);
+  if (!job) throw httpError(404, 'AI job not found');
+  res.json(job);
+});
 
 export const verify = asyncHandler(async (req, res) => {
   const report = await verifyReport({

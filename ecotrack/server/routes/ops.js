@@ -7,6 +7,7 @@ import * as incidents from '../controllers/incidentController.js';
 import * as collector from '../controllers/collectorController.js';
 import * as capture from '../controllers/captureController.js';
 import * as map from '../controllers/mapController.js';
+import * as reports from '../controllers/reportController.js';
 
 const r = Router();
 
@@ -27,5 +28,8 @@ r.post('/capture/token', authorize('citizen', 'collector'), rateLimits.captureTo
 r.get('/map/incidents', authorize('admin', 'collector'), map.mapIncidents);
 r.get('/map/reports', authorize('admin'), map.mapReports);
 r.get('/map/bins', authorize('admin', 'collector'), map.mapBins);
+
+r.post('/ai/jobs', authorize('citizen'), rateLimits.ai, upload.single('image'), imageGuard, reports.createAiJob);
+r.get('/ai/jobs/:id', authorize('citizen'), reports.getAiJob);
 
 export default r;

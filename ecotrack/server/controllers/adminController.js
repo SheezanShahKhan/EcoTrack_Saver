@@ -12,6 +12,7 @@ import { cloudinaryConfigured } from '../services/storage.js';
 import { aiStatus } from '../services/aiClassifier.js';
 import { getSchedulerStatus } from '../services/scheduler.js';
 import { getGeocodeWorkerStatus } from '../services/geocodeWorker.js';
+import { getQueueStats } from '../services/aiJobs.js';
 import { revokeAllForUser } from '../services/tokenService.js';
 import { disconnectUser } from '../services/socket.js';
 
@@ -170,4 +171,5 @@ export const systemStatus = (req, res) => res.json({
   socket: true,
   scheduler: getSchedulerStatus(),
   geocodeWorker: getGeocodeWorkerStatus(),
+  aiQueue: getQueueStats(),
 });

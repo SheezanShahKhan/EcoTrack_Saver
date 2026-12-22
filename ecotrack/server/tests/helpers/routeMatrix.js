@@ -16,6 +16,8 @@ export const ROUTE_MATRIX = [
   { method: 'GET', path: '/geo/reverse', policy: 'A' },
   { method: 'GET', path: '/ai/status', policy: 'A' },
   { method: 'POST', path: '/ai/classify', policy: ['citizen'] },
+  { method: 'POST', path: '/ai/jobs', policy: ['citizen'] },
+  { method: 'GET', path: '/ai/jobs/:id', policy: ['citizen'] },
   { method: 'POST', path: '/reports', policy: ['citizen'] },
   { method: 'GET', path: '/reports/mine', policy: ['citizen'] },
   { method: 'GET', path: '/reports/:id', policy: 'A' },
