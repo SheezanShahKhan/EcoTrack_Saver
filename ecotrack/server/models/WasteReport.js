@@ -19,6 +19,8 @@ export const captureSchema = new mongoose.Schema({
   flags: { type: [String], default: [] },
   trust: { type: String, enum: ['attested', 'unattested', 'offline-queued'], default: 'unattested' },
   tokenId: { type: mongoose.Schema.Types.ObjectId, ref: 'CaptureToken' },
+  geocodeKey: String,
+  addressPending: Boolean,
 }, { _id: false });
 
 const schema = new mongoose.Schema({

@@ -2,7 +2,7 @@ import WasteReport, { CATEGORIES, STATUSES } from '../models/WasteReport.js';
 import { asyncHandler, httpError } from '../utils/helpers.js';
 import { storeImage } from '../services/storage.js';
 import { classifyImage, aiStatus } from '../services/aiClassifier.js';
-import { reverseGeocode } from '../services/geocode.js';
+import { reverseGeocodeCached, enqueueGeocode, gridKey } from '../services/geocode.js';
 import { notifyAdmins } from '../utils/notify.js';
 import { parseCapture, geoFrom } from '../utils/capture.js';
 import { evaluateCapture, consumeToken, BLOCKING_FLAGS } from '../services/captureService.js';
@@ -25,9 +25,10 @@ export const createReport = asyncHandler(async (req, res) => {
   if (!CATEGORIES.includes(b.category)) throw httpError(422, 'Choose a valid waste category');
   if (!b.description?.trim()) throw httpError(422, 'Description is required');
   const capture = parseCapture(b);
-  if (capture.lat !== null && !capture.address) { // server-side fallback geocode, may stay empty
-    const g = await reverseGeocode(capture.lat, capture.lng);
-    capture.address = g.address || ''; capture.area = capture.area || g.area || '';
+  if (capture.lat !== null && !capture.address) { // enqueue async geocode (no inline Nominatim call)
+    capture.geocodeKey = gridKey(capture.lat, capture.lng).key;
+    capture.addressPending = true;
+    await enqueueGeocode({ lat: capture.lat, lng: capture.lng, userId: req.user.id });
   }
   const offlineQueued = b.offlineQueued === 'true';
   const tokRes = await consumeToken({
@@ -93,7 +94,7 @@ export const classify = asyncHandler(async (req, res) => {
 export const geoReverse = asyncHandler(async (req, res) => {
   const lat = Number(req.query.lat), lng = Number(req.query.lng);
   if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw httpError(400, 'lat and lng are required');
-  res.json(await reverseGeocode(lat, lng));
+  res.json(await reverseGeocodeCached({ lat, lng, userId: req.user.id }));
 });
 
 export const aiInfo = (req, res) => res.json(aiStatus());
