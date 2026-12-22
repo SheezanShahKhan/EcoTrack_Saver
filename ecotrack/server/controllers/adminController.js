@@ -4,8 +4,9 @@ import WasteReport, { CATEGORIES, STATUSES, PRIORITIES } from '../models/WasteRe
 import PickupRequest from '../models/PickupRequest.js';
 import SmartBin from '../models/SmartBin.js';
 import { asyncHandler, httpError } from '../utils/helpers.js';
-import { str, oid, oneOf, escapeRegex } from '../utils/sanitize.js';
+import { str, oid, oneOf, csvIn, escapeRegex } from '../utils/sanitize.js';
 import { notifyUser } from '../utils/notify.js';
+import * as workflow from '../services/workflow.js';
 import { cloudinaryConfigured } from '../services/storage.js';
 import { aiStatus } from '../services/aiClassifier.js';
 import { revokeAllForUser } from '../services/tokenService.js';
@@ -48,9 +49,9 @@ export const createCollector = asyncHandler(async (req, res) => {
 
 export const listReports = asyncHandler(async (req, res) => {
   const q = {};
-  const status = oneOf(req.query.status, STATUSES);
-  const category = oneOf(req.query.category, CATEGORIES);
-  const priority = oneOf(req.query.priority, PRIORITIES);
+  const status = csvIn(req.query.status, STATUSES);
+  const category = csvIn(req.query.category, CATEGORIES);
+  const priority = csvIn(req.query.priority, PRIORITIES);
   if (status) q.status = status;
   if (category) q.category = category;
   if (priority) q.priority = priority;
@@ -63,43 +64,20 @@ export const listReports = asyncHandler(async (req, res) => {
 });
 
 export const reviewReport = asyncHandler(async (req, res) => {
-  const r = await WasteReport.findById(req.params.id);
-  if (!r) throw httpError(404, 'Complaint not found');
-  if (!['Pending', 'Under Review'].includes(r.status)) throw httpError(400, `A ${r.status.toLowerCase()} complaint can no longer be reviewed`, 'INVALID_TRANSITION');
-  const { decision, reason, priority } = req.body;
-  const map = { review: 'Under Review', approve: 'Approved', reject: 'Rejected' };
-  if (!map[decision]) throw httpError(422, 'decision must be review, approve or reject');
-  if (decision === 'reject' && !reason?.trim()) throw httpError(422, 'Give a reason for rejecting');
-  if (['Low', 'Medium', 'High'].includes(priority)) r.priority = priority;
-  r.status = map[decision];
-  if (decision === 'reject') { r.rejectionReason = reason; r.assignedCollector = null; r.taskStatus = undefined; }
-  r.statusHistory.push({ status: r.status, note: reason || undefined, by: req.user.id });
-  await r.save();
-  if (decision !== 'review') {
-    await notifyUser(r.citizen, {
-      type: decision === 'approve' ? 'complaint_approved' : 'complaint_rejected',
-      title: decision === 'approve' ? 'Complaint approved' : 'Complaint rejected',
-      message: decision === 'approve' ? `${r.complaintId} was verified and will be scheduled for collection` : `${r.complaintId} was rejected: ${reason}`,
-      link: `/citizen/complaints/${r.id}`,
-    });
-  }
-  res.json({ report: r });
+  const report = await workflow.reviewReport(req.params.id, {
+    decision: req.body.decision,
+    reason: req.body.reason,
+    priority: req.body.priority,
+    by: req.user.id,
+  });
+  res.json({ report });
 });
 
 export const assignReport = asyncHandler(async (req, res) => {
-  const r = await WasteReport.findById(req.params.id);
-  if (!r) throw httpError(404, 'Complaint not found');
-  if (!['Approved', 'Assigned'].includes(r.status) || r.taskStatus === 'In Progress') throw httpError(400, 'Only approved complaints that have not started can be assigned');
   const collectorId = oid(req.body.collectorId);
   if (!collectorId) throw httpError(422, 'Valid collectorId is required');
-  const c = await User.findOne({ _id: collectorId, role: 'collector', isActive: true });
-  if (!c) throw httpError(404, 'Active collector not found');
-  r.assignedCollector = c.id; r.status = 'Assigned'; r.taskStatus = 'Assigned';
-  r.statusHistory.push({ status: 'Assigned', note: `Assigned to ${c.name}`, by: req.user.id });
-  await r.save();
-  await notifyUser(c.id, { type: 'collector_assigned', title: 'New collection task', message: `${r.complaintId} (${r.category}) was assigned to you`, link: `/collector/tasks/${r.id}` });
-  await notifyUser(r.citizen, { type: 'collector_assigned', title: 'Collector assigned', message: `${c.name} will collect ${r.complaintId}`, link: `/citizen/complaints/${r.id}` });
-  res.json({ report: r });
+  const report = await workflow.assignReport(req.params.id, { collectorId, by: req.user.id });
+  res.json({ report });
 });
 
 const lastMonths = (n) => Array.from({ length: n }, (_, i) => { const d = new Date(); d.setDate(1); d.setHours(0, 0, 0, 0); d.setMonth(d.getMonth() - (n - 1 - i)); return d; });
@@ -127,7 +105,9 @@ export const analytics = asyncHandler(async (req, res) => {
   res.json({
     totals: {
       complaints: total, pending: (s.Pending || 0) + (s['Under Review'] || 0), approved: s.Approved || 0,
-      activeCollections: (s.Assigned || 0) + (s['In Progress'] || 0), completed: s.Completed || 0, rejected: s.Rejected || 0,
+      activeCollections: (s.Assigned || 0) + (s['In Progress'] || 0),
+      pendingVerification: s['Pending Verification'] || 0, reopened: s.Reopened || 0,
+      completed: s.Completed || 0, rejected: s.Rejected || 0,
       citizens: r.citizen || 0, collectors: r.collector || 0,
     },
     bins: Object.fromEntries(bins.map((x) => [x._id, x.n])),

@@ -6,6 +6,7 @@ import { parseCapture } from '../utils/capture.js';
 import { evaluateCapture, BLOCKING_FLAGS } from '../services/captureService.js';
 import { notifyUser, notifyAdmins } from '../utils/notify.js';
 import { emitTo } from '../services/socket.js';
+import { collectorUpdateStatus } from '../services/workflow.js';
 
 const pop = { path: 'citizen', select: 'name phone' };
 
@@ -23,19 +24,8 @@ const own = async (req) => {
 };
 
 export const updateTaskStatus = asyncHandler(async (req, res) => {
-  const r = await own(req);
-  const next = req.body.taskStatus;
-  const allowed = { Assigned: ['Accepted', 'In Progress'], Accepted: ['In Progress'] };
-  if (!allowed[r.taskStatus]?.includes(next)) throw httpError(400, `Cannot move a task from "${r.taskStatus}" to "${next}"`);
-  r.taskStatus = next;
-  if (next === 'In Progress') {
-    r.status = 'In Progress';
-    await notifyUser(r.citizen, { type: 'collection_started', title: 'Collection started', message: `${req.user.name} is on the way for ${r.complaintId}`, link: `/citizen/complaints/${r.id}` });
-  }
-  r.statusHistory.push({ status: next === 'Accepted' ? 'Assigned' : r.status, note: `Collector marked task "${next}"`, by: req.user.id });
-  await r.save();
-  await notifyAdmins({ type: 'task_update', title: `${r.complaintId}: ${next}`, message: `${req.user.name} updated the task`, link: '/admin/complaints' });
-  res.json({ task: r });
+  const task = await collectorUpdateStatus(req.params.id, { collector: req.user, next: req.body.taskStatus });
+  res.json({ task });
 });
 
 export const completeTask = asyncHandler(async (req, res) => {

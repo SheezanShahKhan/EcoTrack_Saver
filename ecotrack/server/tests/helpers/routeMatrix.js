@@ -41,4 +41,8 @@ export const ROUTE_MATRIX = [
   { method: 'GET', path: '/admin/pickups', policy: ['admin'] },
   { method: 'PATCH', path: '/admin/pickups/:id', policy: ['admin'] },
   { method: 'GET', path: '/admin/system', policy: ['admin'] },
+  { method: 'GET', path: '/admin/incidents', policy: ['admin'] },
+  { method: 'GET', path: '/admin/incidents/:id', policy: ['admin'] },
+  { method: 'PATCH', path: '/admin/incidents/:id/review', policy: ['admin'] },
+  { method: 'PATCH', path: '/admin/incidents/:id/assign', policy: ['admin'] },
 ];

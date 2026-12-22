@@ -12,6 +12,7 @@ import * as admin from '../controllers/adminController.js';
 import * as bins from '../controllers/binController.js';
 import * as misc from '../controllers/miscController.js';
 import publicOps from './publicOps.js';
+import ops from './ops.js';
 
 const r = Router();
 const strongPw = body('password').isLength({ min: 8 }).withMessage('Password must be at least 8 characters');
@@ -70,4 +71,5 @@ r.get('/admin/analytics', admin.analytics);
 r.get('/admin/pickups', admin.listPickups);
 r.patch('/admin/pickups/:id', admin.updatePickup);
 r.get('/admin/system', admin.systemStatus);
+r.use(ops);
 export default r;
