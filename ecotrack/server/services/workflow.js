@@ -4,6 +4,7 @@ import User from '../models/User.js';
 import { env } from '../config/env.js';
 import { httpError } from '../utils/helpers.js';
 import { notifyUser, notifyAdmins } from '../utils/notify.js';
+import { emitIncidentUpdate, emitQueueUpdate } from './socket.js';
 
 export const bumpPriority = (p) => (p === 'Low' ? 'Medium' : 'High');
 
@@ -246,6 +247,11 @@ export async function assignIncident(incidentId, { collectorId, by, legacyStatus
   });
 
   const primaryReportId = updated.reports?.[0];
+  emitIncidentUpdate(updated);
+  emitQueueUpdate(c.id, 'assigned', updated._id);
+  if (existing.assignedCollector && String(existing.assignedCollector) !== String(c.id)) {
+    emitQueueUpdate(existing.assignedCollector, 'unassigned', updated._id);
+  }
   await notifyUser(c.id, {
     type: 'collector_assigned',
     title: 'New collection task',

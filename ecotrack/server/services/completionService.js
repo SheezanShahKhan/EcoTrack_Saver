@@ -9,7 +9,7 @@ import { storeImage } from './storage.js';
 import { evaluateCapture, BLOCKING_FLAGS } from './captureService.js';
 import { transitionIncident, syncReports, bumpPriority, computePriorityScore } from './workflow.js';
 import { notifyUser, notifyAdmins } from '../utils/notify.js';
-import { emitTo } from './socket.js';
+import { emitTo, emitIncidentUpdate, emitQueueUpdate } from './socket.js';
 
 export async function complete({ collector, reportId, incidentId, file, body = {}, now = new Date() }) {
   let report = null;
@@ -159,6 +159,7 @@ export async function complete({ collector, reportId, incidentId, file, body = {
     link: '/admin/incidents',
   });
   if (report) emitTo('role:admin', 'report:update', { id: report.id });
+  emitIncidentUpdate(updatedInc);
 
   const task = reportId ? await WasteReport.findById(reportId) : await WasteReport.findById(updatedInc.reports?.[0]);
   return { incident: updatedInc, task, replayed: false };
@@ -328,6 +329,7 @@ export async function verifyReport({ reportId, citizenId, action, reason, file, 
     link: '/admin/incidents',
   });
   if (prevCollector) {
+    emitQueueUpdate(prevCollector, 'unassigned', updatedInc._id);
     await notifyUser(prevCollector, {
       type: 'incident_reopened',
       title: `Incident ${updatedInc.code} reopened`,
