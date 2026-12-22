@@ -92,3 +92,20 @@ node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"
 ## Capture Tokens & Field Resilience (P3)
 - `POST /api/capture/token` issues a single-use, time-boxed SHA-256-hashed nonce bound to `user`, `purpose` (`report`|`completion`), and `targetId`.
 - **Honest scope:** A capture token proves server-issued freshness, single use, and binding to the user/purpose/target — it does **not** cryptographically prove the image came from a physical camera.
+
+## Architecture & Runbook (P4)
+- **Architecture:** Pure MERN (`ecotrack/server` Express 4 + Mongoose 8 + Socket.IO, `ecotrack/client` React 18 + Vite 5 + Tailwind 3 + Leaflet + PWA). Geospatial clustering (`Incident`), SLA escalation (`node-cron`), `sharp` image re-encoding, single-use `CaptureToken`s, `GeocodeCache` Nominatim worker (`<= 1 req/s`), async AI job queue, and k-anonymous `/api/public/sla` dashboard.
+- **Migrations:** Always run with `-- --dry-run` first (`npm run migrate:p1 -- --dry-run` through `migrate:p4`) after a `mongodump`.
+- **Single-instance workers:** Enable `ENABLE_SCHEDULER=true` and `GEOCODE_WORKER=true` on a single API instance.
+
+## Release Notes (Full §9.2)
+1. One forced re-login (legacy `eco_token` is dropped; access tokens are 15 min; refresh cookie is HttpOnly).
+2. Hardware must be re-keyed with `POST /api/bins/:id/rotate-key`; legacy shared `DEVICE_API_KEY` is ignored unless `LEGACY_DEVICE_KEY_ENABLED=true`.
+3. Report review decisions only from `Pending`/`Under Review`; `Rejected` is terminal; pickups cannot leave `Completed`/`Cancelled`.
+4. Stored evidence photos are re-encoded JPEGs without metadata (EXIF/GPS stripped).
+5. `Collector.completedCount` increments at verification finalization (after citizen confirm or 24h auto-close).
+6. Collector completion ends in `Pending Verification` (24h window) before `Completed`.
+7. List endpoints are cursor-paginated (default 50, max 200).
+8. `capture.verified` requires a valid single-use `CaptureToken` (in `enforce` mode) and no blocking flags.
+9. New statuses (`Pending Verification`, `Reopened`) have dedicated badges.
+10. Blanket `/api/auth` limiter replaced by per-endpoint rate-limit tiers (`RATE_LIMITED`, HTTP 429).
