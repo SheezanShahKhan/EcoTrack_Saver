@@ -1,7 +1,7 @@
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, Legend, LineChart, Line } from 'recharts';
 import useFetch from '../../hooks/useFetch';
-import { Spinner, ErrorBox, PageHeader, Empty } from '../../components/ui';
-import MapView from '../../components/MapView';
+import { Spinner, ErrorBox, PageHeader } from '../../components/ui';
+import ViewportMap from '../../components/ViewportMap';
 import { CHART_COLORS } from '../../utils/format';
 
 const Card = ({ title, children }) => (<section className="card p-5"><h2 className="mb-4 font-semibold">{title}</h2><div className="h-72">{children}</div></section>);
@@ -19,7 +19,7 @@ export default function Analytics() {
         <Card title="Top areas by complaints">{data.areas.length ? <ResponsiveContainer><BarChart data={data.areas} layout="vertical" margin={{ left: 20 }}><CartesianGrid strokeDasharray="3 3" horizontal={false} stroke="#E2E8F0" /><XAxis type="number" allowDecimals={false} tickLine={false} axisLine={false} /><YAxis type="category" dataKey="name" width={110} tickLine={false} axisLine={false} /><Tooltip /><Bar dataKey="value" fill="#06B6D4" radius={[0, 8, 8, 0]} /></BarChart></ResponsiveContainer> : <p className="pt-24 text-center text-sm text-slate-500">Areas appear once reports include a detected address.</p>}</Card>
       </div>
       <section className="space-y-3"><h2 className="font-semibold">Complaint locations</h2><p className="text-xs text-slate-500">Red: high priority · Amber: open · Green: completed</p>
-        {data.points.length ? <MapView height={460} markers={data.points.map((p) => ({ id: p._id, lat: p.capture.lat, lng: p.capture.lng, title: p.complaintId, subtitle: `${p.category} · ${p.status}`, color: pointColor(p), link: `/admin/complaints/${p._id}` }))} /> : <Empty title="No located complaints" hint="Complaints with GPS coordinates are plotted here." />}</section>
+        <ViewportMap endpoint="/map/reports" height={460} /></section>
     </div>
   );
 }

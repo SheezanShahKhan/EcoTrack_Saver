@@ -10,6 +10,7 @@ export const protect = asyncHandler(async (req, res, next) => {
   try { payload = jwt.verify(token, process.env.JWT_SECRET); } catch { throw httpError(401, 'Invalid or expired token'); }
   const user = await User.findById(payload.id);
   if (!user || !user.isActive) throw httpError(401, 'Account unavailable');
+  if ((payload.tv ?? 0) !== (user.tokenVersion ?? 0)) throw httpError(401, 'Session expired');
   req.user = user;
   next();
 });

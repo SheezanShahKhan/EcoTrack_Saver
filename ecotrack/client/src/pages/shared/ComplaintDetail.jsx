@@ -1,21 +1,31 @@
+import { useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Check, X, Sparkles, FlaskConical } from 'lucide-react';
 import useFetch from '../../hooks/useFetch';
 import { useAuth } from '../../context/AuthContext';
+import { useRealtime } from '../../context/NotificationContext';
 import { Spinner, ErrorBox, Badge } from '../../components/ui';
 import EvidencePanel from '../../components/EvidencePanel';
+import VerificationPanel from '../../components/VerificationPanel';
 import MapView from '../../components/MapView';
 import { STEPS, fmtDateTime } from '../../utils/format';
 
 export default function ComplaintDetail() {
-  const { id } = useParams(); const { user } = useAuth();
+  const { id } = useParams(); const { user } = useAuth(); const { socket } = useRealtime();
   const { data, loading, error, reload } = useFetch(`/reports/${id}`);
+  useEffect(() => {
+    if (!socket) return;
+    const onUpdate = (p) => { if (!p?.id || p.id === id) reload(); };
+    socket.on('report:update', onUpdate);
+    return () => socket.off('report:update', onUpdate);
+  }, [socket, id, reload]);
   if (loading) return <Spinner />; if (error) return <ErrorBox message={error} onRetry={reload} />;
   const r = data.report; const rejected = r.status === 'Rejected'; const idx = STEPS.indexOf(r.status);
   return (
     <div className="page">
       <Link to={`/${user.role}/complaints`} className="inline-flex items-center gap-1 text-sm font-medium text-slate-500 hover:text-navy"><ArrowLeft className="h-4 w-4" />Back</Link>
       <div className="flex flex-wrap items-center gap-3"><h1 className="text-2xl font-bold">{r.complaintId}</h1><Badge>{r.status}</Badge><Badge>{r.priority}</Badge></div>
+      {user.role === 'citizen' && r.status === 'Pending Verification' && <VerificationPanel report={r} onDone={reload} />}
       <div className="card p-5">
         {rejected ? <p className="flex items-start gap-2 text-sm text-red-700"><X className="mt-0.5 h-4 w-4" /><span><b>Rejected.</b> {r.rejectionReason}</span></p> : (
           <ol className="grid gap-3 sm:grid-cols-6">{STEPS.map((s, i) => (

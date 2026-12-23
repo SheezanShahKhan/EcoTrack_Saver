@@ -37,8 +37,7 @@ export async function classifyImage(file, { allowDemo = false } = {}) {
     if (!Array.isArray(labels)) throw new Error('Unexpected AI response shape');
   } catch (e) {
     if (allowDemo) return { ...demoResult(), fallbackReason: e.message };
-    const err = httpError(502, `AI service unavailable (${e.message}). You can retry or use demo mode.`);
-    err.demoAvailable = true; throw err;
+    throw httpError(502, `AI service unavailable (${e.message}). You can retry or use demo mode.`, 'AI_UNAVAILABLE', { demoAvailable: true });
   }
   labels.sort((a, b) => b.score - a.score);
   for (const { label, score } of labels) {

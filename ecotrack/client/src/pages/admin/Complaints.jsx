@@ -3,6 +3,7 @@ import { useParams } from 'react-router-dom';
 import toast from 'react-hot-toast';
 import { Eye, Check, X, UserPlus, Search } from 'lucide-react';
 import useFetch from '../../hooks/useFetch';
+import useCursorList from '../../hooks/useCursorList';
 import api, { errMsg } from '../../services/api';
 import { Spinner, ErrorBox, Empty, PageHeader, Badge, Modal } from '../../components/ui';
 import EvidencePanel from '../../components/EvidencePanel';
@@ -45,25 +46,27 @@ export default function AdminComplaints({ preset }) {
   const [f, setF] = useState({ status: preset?.status || '', category: '', priority: '', q: '' }); const [open, setOpen] = useState(routeId || null);
   const params = { ...f, ...(preset?.unassigned && { unassigned: true }) };
   Object.keys(params).forEach((k) => params[k] === '' && delete params[k]);
-  const { data, loading, error, reload } = useFetch('/admin/reports', params);
+  const { items: reports, loading, loadingMore, error, hasMore, loadMore, reload } = useCursorList('/admin/reports', params, 'reports');
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
     <div className="page">
       <PageHeader title={preset ? 'Assign collectors' : 'Manage complaints'} subtitle={preset ? 'Approved complaints waiting for a collector.' : 'Verify evidence, approve or reject, then assign.'} />
       <div className="card grid gap-3 p-4 sm:grid-cols-2 lg:grid-cols-4">
         <div className="relative"><Search className="absolute left-3 top-3 h-4 w-4 text-slate-400" /><input aria-label="Search by complaint ID" className="input pl-9" placeholder="Complaint ID" value={f.q} onChange={set('q')} /></div>
-        {!preset && <select aria-label="Status" className="input" value={f.status} onChange={set('status')}><option value="">All statuses</option>{['Pending', 'Under Review', 'Approved', 'Assigned', 'In Progress', 'Completed', 'Rejected'].map((s) => <option key={s}>{s}</option>)}</select>}
+        {!preset && <select aria-label="Status" className="input" value={f.status} onChange={set('status')}><option value="">All statuses</option>{['Pending', 'Under Review', 'Approved', 'Assigned', 'In Progress', 'Pending Verification', 'Reopened', 'Completed', 'Rejected'].map((s) => <option key={s}>{s}</option>)}</select>}
         <select aria-label="Category" className="input" value={f.category} onChange={set('category')}><option value="">All categories</option>{CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
         <select aria-label="Priority" className="input" value={f.priority} onChange={set('priority')}><option value="">All priorities</option>{['High', 'Medium', 'Low'].map((c) => <option key={c}>{c}</option>)}</select>
       </div>
-      {loading ? <Spinner /> : error ? <ErrorBox message={error} onRetry={reload} /> : !data.reports.length ? <Empty title="No complaints found" hint="Try clearing a filter." /> : (
+      {loading ? <Spinner /> : error ? <ErrorBox message={error} onRetry={reload} /> : !reports.length ? <Empty title="No complaints found" hint="Try clearing a filter." /> : (<>
         <div className="card overflow-x-auto"><table className="w-full min-w-[720px] text-left text-sm">
           <thead className="border-b border-slate-100 text-xs text-slate-500"><tr>{['Complaint', 'Category', 'Citizen', 'Evidence', 'Priority', 'Status', 'Submitted', ''].map((h) => <th key={h} className="px-4 py-3 font-semibold">{h}</th>)}</tr></thead>
-          <tbody className="divide-y divide-slate-100">{data.reports.map((r) => (
+          <tbody className="divide-y divide-slate-100">{reports.map((r) => (
             <tr key={r._id} className="hover:bg-slate-50/70"><td className="px-4 py-3 font-semibold">{r.complaintId}</td><td className="px-4 py-3">{r.category}</td><td className="px-4 py-3">{r.citizen?.name}</td>
               <td className="px-4 py-3"><Badge tone={r.capture.verified ? 'Normal' : 'Pending'}>{r.capture.verified ? 'Verified' : 'Unverified'}</Badge></td>
               <td className="px-4 py-3"><Badge>{r.priority}</Badge></td><td className="px-4 py-3"><Badge>{r.status}</Badge></td><td className="px-4 py-3 text-xs text-slate-500">{fmtDateTime(r.createdAt)}</td>
-              <td className="px-4 py-3"><button className="btn-ghost btn-sm" onClick={() => setOpen(r._id)}><Eye className="h-3.5 w-3.5" />Review</button></td></tr>))}</tbody></table></div>)}
+              <td className="px-4 py-3"><button className="btn-ghost btn-sm" onClick={() => setOpen(r._id)}><Eye className="h-3.5 w-3.5" />Review</button></td></tr>))}</tbody></table></div>
+        {hasMore && <div className="mt-4 flex justify-center"><button className="btn-ghost" disabled={loadingMore} onClick={loadMore}>{loadingMore ? 'Loading…' : 'Load more'}</button></div>}
+      </>)}
       <Modal open={!!open} onClose={() => setOpen(null)} title="Complaint review" wide>{open && <Review key={open} id={open} onClose={() => setOpen(null)} onChanged={reload} />}</Modal>
     </div>
   );

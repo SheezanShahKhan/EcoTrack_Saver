@@ -7,6 +7,7 @@ export const STATUS_STYLE = {
   Approved: 'bg-emerald-50 text-emerald-700 ring-emerald-200', Assigned: 'bg-indigo-50 text-indigo-700 ring-indigo-200',
   Accepted: 'bg-indigo-50 text-indigo-700 ring-indigo-200', 'In Progress': 'bg-cyan-50 text-cyan-700 ring-cyan-200',
   Completed: 'bg-green-100 text-green-800 ring-green-200', Rejected: 'bg-red-50 text-red-700 ring-red-200',
+  'Pending Verification': 'bg-violet-50 text-violet-700 ring-violet-200', Reopened: 'bg-rose-50 text-rose-700 ring-rose-200',
   High: 'bg-red-50 text-red-700 ring-red-200', Medium: 'bg-amber-50 text-amber-700 ring-amber-200', Low: 'bg-slate-100 text-slate-600 ring-slate-200',
   Empty: 'bg-slate-100 text-slate-600 ring-slate-200', Normal: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
   'Almost Full': 'bg-amber-50 text-amber-700 ring-amber-200', Full: 'bg-red-50 text-red-700 ring-red-200', Scheduled: 'bg-indigo-50 text-indigo-700 ring-indigo-200', Cancelled: 'bg-slate-100 text-slate-600 ring-slate-200',

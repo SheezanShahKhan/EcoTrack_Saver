@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main, 'feat/**']
+  pull_request:
+    branches: [main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Install server dependencies
+        working-directory: ecotrack/server
+        run: npm ci
+      - name: Run server tests
+        working-directory: ecotrack/server
+        run: npm test
+      - name: Run QA invariants and geo explain
+        working-directory: ecotrack/server
+        run: npm run qa:invariants && npm run qa:geo
+      - name: Install and build client
+        working-directory: ecotrack/client
+        run: npm ci && npm run build

@@ -1,9 +1,13 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { ArrowLeft, Play, Check, Upload, Loader2, Phone } from 'lucide-react';
 import toast from 'react-hot-toast';
 import useFetch from '../../hooks/useFetch';
+import { useAuth } from '../../context/AuthContext';
+import { useOffline } from '../../context/OfflineContext';
 import api, { errMsg } from '../../services/api';
+import { enqueueCompletion } from '../../services/syncQueue';
+import { put as idbPut } from '../../utils/offlineDb';
 import { Spinner, ErrorBox, Badge } from '../../components/ui';
 import EvidencePanel from '../../components/EvidencePanel';
 import MapView from '../../components/MapView';
@@ -11,15 +15,51 @@ import LiveCapture from '../../components/LiveCapture';
 import useLiveCapture, { appendCapture } from '../../hooks/useLiveCapture';
 
 export default function TaskDetails() {
-  const { id } = useParams(); const { data, loading, error, reload } = useFetch(`/reports/${id}`);
-  const cap = useLiveCapture(); const [notes, setNotes] = useState(''); const [busy, setBusy] = useState(false);
+  const { id } = useParams(); const { user } = useAuth(); const { refresh } = useOffline();
+  const { data, loading, error, reload } = useFetch(`/reports/${id}`, undefined, { snapshotKey: user?._id ? `task:${user._id}:${id}` : undefined });
+  const cap = useLiveCapture({ tokenRequest: { purpose: 'completion', targetId: id, mode: 'standard' } });
+  const [notes, setNotes] = useState(''); const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    const onSynced = () => reload();
+    window.addEventListener('eco:outbox-synced', onSynced);
+    return () => window.removeEventListener('eco:outbox-synced', onSynced);
+  }, [reload]);
+
+  useEffect(() => {
+    const ts = data?.report?.taskStatus;
+    if (navigator.onLine && ['Accepted', 'In Progress'].includes(ts) && user?._id) {
+      api.post('/capture/token', { purpose: 'completion', targetId: id, mode: 'field' })
+        .then(({ data: tok }) => idbPut('tokens', { targetId: id, userId: user._id, captureToken: tok.captureToken, expiresAt: tok.expiresAt }))
+        .catch(() => {});
+    }
+  }, [data?.report?.taskStatus, id, user?._id]);
+
   if (loading) return <Spinner />; if (error) return <ErrorBox message={error} onRetry={reload} />;
   const r = data.report;
   const move = async (taskStatus) => { setBusy(true); try { await api.patch(`/collector/tasks/${id}/status`, { taskStatus }); toast.success(`Task ${taskStatus.toLowerCase()}`); reload(); } catch (e) { toast.error(errMsg(e)); } finally { setBusy(false); } };
   const complete = async (e) => {
     e.preventDefault(); if (!cap.capture) return toast.error('Take a completion photo first'); setBusy(true);
-    try { const fd = new FormData(); appendCapture(fd, cap.capture); fd.append('notes', notes); await api.post(`/collector/tasks/${id}/complete`, fd); toast.success('Collection completed'); cap.reset(); reload(); }
-    catch (err) { toast.error(errMsg(err)); } finally { setBusy(false); }
+    const clientRequestId = crypto.randomUUID();
+    const queueOffline = async () => {
+      await enqueueCompletion({ userId: user._id, reportId: id, code: r.complaintId, capture: cap.capture, notes, clientRequestId });
+      await refresh();
+      cap.reset();
+    };
+    try {
+      if (!navigator.onLine) {
+        await queueOffline();
+        return;
+      }
+      const fd = new FormData();
+      appendCapture(fd, { ...cap.capture, clientRequestId });
+      fd.append('notes', notes);
+      await api.post(`/collector/tasks/${id}/complete`, fd);
+      toast.success('Collection completed'); cap.reset(); reload();
+    } catch (err) {
+      if (!err.response) { await queueOffline(); }
+      else { toast.error(errMsg(err)); }
+    } finally { setBusy(false); }
   };
   return (
     <div className="page">
