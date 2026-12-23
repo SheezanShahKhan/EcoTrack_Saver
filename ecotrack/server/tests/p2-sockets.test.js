@@ -1,7 +1,7 @@
 import { describe, it, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'http';
-import { io } from 'socket.io-client';
+import { io as ioClient } from 'socket.io-client';
 import app from './helpers/app.js';
 import { connectDb, clearDb, closeDb } from './helpers/db.js';
 import { createAndLoginUser } from './helpers/auth.js';

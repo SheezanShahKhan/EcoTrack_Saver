@@ -9,7 +9,7 @@ import { evaluateCapture, consumeToken, BLOCKING_FLAGS } from '../services/captu
 import { attachReport } from '../services/incidentService.js';
 import { verifyReport } from '../services/completionService.js';
 import { enqueue as enqueueAiJob, getJob as getAiJobById } from '../services/aiJobs.js';
-import { str, oneOf } from '../utils/sanitize.js';
+import { str, oneOf, num } from '../utils/sanitize.js';
 import { parseLimit, decodeCursor, cursorFilter, nextCursor } from '../utils/pagination.js';
 
 const populate = [{ path: 'citizen', select: 'name email phone' }, { path: 'assignedCollector', select: 'name phone email' }];
@@ -93,8 +93,10 @@ export const classify = asyncHandler(async (req, res) => {
 });
 
 export const geoReverse = asyncHandler(async (req, res) => {
-  const lat = Number(req.query.lat), lng = Number(req.query.lng);
-  if (!Number.isFinite(lat) || !Number.isFinite(lng)) throw httpError(400, 'lat and lng are required');
+  const lat = num(req.query.lat), lng = num(req.query.lng);
+  if (!Number.isFinite(lat) || !Number.isFinite(lng) || lat < -90 || lat > 90 || lng < -180 || lng > 180) {
+    throw httpError(400, 'Invalid coordinates');
+  }
   res.json(await reverseGeocodeCached({ lat, lng, userId: req.user.id }));
 });
 

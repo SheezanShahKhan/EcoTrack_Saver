@@ -5,6 +5,9 @@ export const errorHandler = (err, req, res, next) => { // eslint-disable-line
   if (err.name === 'ValidationError') { status = 422; message = Object.values(err.errors).map((e) => e.message).join(', '); }
   else if (err.name === 'CastError') { status = 400; message = 'Invalid identifier'; }
   else if (err.code === 11000) { status = 409; message = `Already exists: ${Object.keys(err.keyValue || {}).join(', ')}`; }
+  else if (err.name === 'MulterError' && err.code === 'LIMIT_FILE_SIZE') {
+    return res.status(413).json({ message: 'File too large', code: 'FILE_TOO_LARGE' });
+  }
   else if (err.name === 'MulterError') { status = 400; message = err.message; }
   if (status >= 500) console.error(err);
   res.status(status).json({
